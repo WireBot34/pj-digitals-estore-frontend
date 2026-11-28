@@ -311,7 +311,7 @@ export function Shop({ tell }) {
         <p className="mt-1 text-sm text-slate-500">{shopInfo.location}{shopInfo.addressLine ? `, ${shopInfo.addressLine}` : ""}</p>
         {shopInfo.description && <p className="mt-2 max-w-2xl text-sm text-slate-600">{shopInfo.description}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <Pill tone={shopInfo.isOpen === false ? "red" : "green"}>{shopInfo.isOpen === false ? "Closed now" : "Open"}</Pill>
+          <Pill tone={shopInfo.isOpen === false ? "red" : "green"}>{shopInfo.hours?.text || (shopInfo.isOpen === false ? "Closed now" : "Open")}</Pill>
           {shopInfo.openingHours && <span className="inline-flex items-center gap-1 text-slate-600"><Clock size={14}/>{shopInfo.openingHours}</span>}
           {shopInfo.phone && <a href={`tel:${shopInfo.phone}`} className="btn-secondary px-3 py-1.5 text-xs"><Phone size={14}/> Call shop</a>}
         </div>
@@ -786,7 +786,7 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
                 {groups.map((g) => <section key={g.key} className="mb-6">
                   <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
                     <h3 className="font-semibold">{g.shop?.name || BUSINESS.name}{g.shop?.location && <span className="ml-2 text-xs font-normal text-slate-500">{g.shop.location}</span>}</h3>
-                    {g.shop && g.shop.isOpen === false && <span className="text-xs font-semibold text-red-700">Closed right now</span>}
+                    {g.shop && g.shop.isOpen === false && <span className="text-xs font-semibold text-red-700">{g.shop.hours?.text || "Closed right now"}</span>}
                   </div>
                   <ul className="divide-y divide-slate-200 border-y border-slate-200">{g.items.map((it, i) => <CartLine key={`${it.product?._id || i}-${it.size}`} it={it} update={update} remove={remove}/>)}</ul>
                 </section>)}
@@ -1425,7 +1425,7 @@ export function Shops({ tell }) {
         : failed ? <ErrorState title="Could not load shops" onRetry={() => setRetry((n) => n + 1)}/>
           : shops.length ? <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
-            <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.isOpen === false ? "Closed now" : "Open"}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
+            <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.hours?.text || (s.isOpen === false ? "Closed now" : "Open")}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
           </Link>)}</div> : <Empty title="No shops found" detail="Try another area or search."/>}
     </div>
   </Page>;
