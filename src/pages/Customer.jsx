@@ -17,6 +17,7 @@ import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGri
 import { LEGAL } from "./Legal";
 import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
 import { parsePhone } from "../phone.core";
+import { TrackingPanel } from "../TrackingPanel";
 
 // 8-80 plain characters; the server ignores anything else
 const newAttemptKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
@@ -1150,25 +1151,6 @@ function RefundLine({ refund: r }) {
   return <p className="mt-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900" data-testid="refund-line">{text}</p>;
 }
 
-function Tracking({ orderId, token, shop }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  useEffect(() => { token().then((t) => api(`/api/orders/${orderId}/tracking`, { token: t })).then((r) => setData(r.data)).catch((e) => setError(e.message)); }, [orderId, token]);
-  if (error) return <p className="mt-3 text-xs text-red-700">{error}</p>;
-  if (!data) return <p className="mt-3 text-xs text-slate-500">Loading tracking...</p>;
-  const d = data.delivery;
-  return <div className="mt-4 rounded-lg bg-slate-100 p-4 text-sm">
-    {!d ? <p className="text-xs text-slate-600">A delivery partner has not been assigned yet.</p> : <>
-      <p className="font-semibold capitalize">Delivery: {prettify(d.status)}</p>
-      {d.driver && <p className="mt-1 break-words text-slate-600">{d.driver.fullName}{d.driver.vehicleNumber ? ` · ${d.driver.vehicleNumber}` : ""}</p>}
-      <ol className="mt-3 space-y-2 border-l-2 border-slate-300 pl-3">{(d.timeline || []).map((t, i) => <li key={i} className="text-xs text-slate-600"><span className="font-semibold capitalize text-slate-900">{prettify(t.status)}</span> · {new Date(t.at).toLocaleString()}</li>)}</ol></>}
-    <div className="mt-3 flex flex-wrap gap-2">
-      {d?.driver?.phone && <a href={`tel:${d.driver.phone}`} className="btn-secondary px-3 py-1.5 text-xs"><Phone size={14}/> Call delivery partner</a>}
-      {shop?.phone && <a href={`tel:${shop.phone}`} className="btn-secondary px-3 py-1.5 text-xs"><Phone size={14}/> Call shop</a>}
-    </div>
-  </div>;
-}
-
 const TABS = [["all", "All"], ["active", "Active"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]];
 const inTab = (o, tab) => tab === "all" || (tab === "active" ? !["delivered", "cancelled"].includes(o.orderStatus) : o.orderStatus === tab);
 
@@ -1242,7 +1224,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
       return <article key={o._id} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{o.orderNumber || o._id}</p><p className="mt-0.5 text-xs text-slate-500">{new Date(o.createdAt).toLocaleDateString()}{shopName(o) ? ` · ${shopName(o)}` : ""}</p></div>
-          <div className="flex flex-wrap gap-1.5"><Pill tone={payTone(o.paymentStatus)}>{o.paymentMethod === "cod" ? "COD · " : ""}{o.paymentStatus}</Pill><Pill tone={orderTone(o.orderStatus)}>{statusLabel(meta, o.orderStatus)}</Pill></div>
+          <div className="flex flex-wrap gap-1.5"><Pill tone={payTone(o.paymentStatus)}>{o.paymentMethod === "cod" ? "COD · " : ""}{o.paymentStatus}</Pill><Pill tone={orderTone(o.orderStatus)}>{o.stage?.label || statusLabel(meta, o.orderStatus)}</Pill></div>
         </div>
         <OrderTrack status={o.orderStatus}/>
         <RefundLine refund={o.refund}/>
@@ -1266,7 +1248,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
             ? <button disabled={busyId === o._id} onClick={() => invoice(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Invoice</button>
             : <button onClick={() => setPrinting(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Order slip</button>}
         </div>
-        {tracking === o._id && <Tracking orderId={o._id} token={token} shop={o.shop && typeof o.shop === "object" ? o.shop : null}/>}
+        {tracking === o._id && <TrackingPanel orderId={o._id} token={token} shop={o.shop && typeof o.shop === "object" ? o.shop : null}/>}
       </article>;
     }) : <Empty title={orders.length ? "No orders here" : "No orders yet"} detail={orders.length ? "Try another tab." : "Your orders will appear here after checkout."} action={!orders.length && <Link to="/shop" className="btn-primary">Browse products</Link>}/>}</div>
     {printing && <Slip orders={[printing]} method={printing.paymentMethod}/>}

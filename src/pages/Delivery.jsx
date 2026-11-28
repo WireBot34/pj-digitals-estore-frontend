@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Map as MapIcon, MapPin, Navigation, Phone } from "lucide-react";
 import { api, money } from "../api";
 import { SupportPanel } from "./SupportPanel";
@@ -46,19 +46,31 @@ export function DeliveryWorkspace({ token, me, refreshMe, tell, exit }) {
 
   useEffect(() => setAvailable(!!partner?.isAvailable), [partner?.isAvailable]);
 
-  // Optional live location: sent every 30 s while sharing is on
+  // Live location, only while there is a delivery to follow: every 10 s while carrying an order, every 30 s before pickup,
+  // nothing when idle. A tiny move is not re-sent (a heartbeat goes out each minute).
+  const [mode, setMode] = useState("none"); // "none" | "pending" | "transit", reported by the jobs list
+  const lastSent = useRef(null);
   useEffect(() => {
-    if (!approved || !share) return undefined;
+    const every = shareInterval(mode);
+    if (!approved || !share || every == null) return undefined;
     if (!navigator.geolocation) { tell("This browser can't share location.", "error"); setShare(false); return undefined; }
+    let warned = false;
     const send = () => navigator.geolocation.getCurrentPosition(
-      async (pos) => { try { await api("/api/delivery/location", { token: await token(), method: "PUT", body: { lat: pos.coords.latitude, lng: pos.coords.longitude } }); } catch { /* try again next tick */ } },
-      () => { tell("Location permission was denied.", "error"); setShare(false); },
-      { enableHighAccuracy: true, timeout: 10000 },
+      async (pos) => {
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (!worthSending(lastSent.current, next, Date.now())) return;
+        try { await api("/api/delivery/location", { token: await token(), method: "PUT", body: next }); lastSent.current = { ...next, at: Date.now() }; } catch { /* try again next tick */ }
+      },
+      (err) => {
+        if (err.code === 1) { tell("Location permission was denied. Allow it in your browser settings to share your position.", "error"); setShare(false); }
+        else if (!warned) { warned = true; tell(gpsMessage(err.code), "error"); }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
     );
     send();
-    const id = setInterval(send, 30000);
+    const id = setInterval(send, every);
     return () => clearInterval(id);
-  }, [approved, share, token, tell]);
+  }, [approved, share, mode, token, tell]);
 
   if (!approved) return <BlockedCard noun="Delivery" entry={partner ? { status: partner.status, statusReason: partner.statusReason } : null}/>;
 
@@ -69,11 +81,12 @@ export function DeliveryWorkspace({ token, me, refreshMe, tell, exit }) {
     catch (e) { setAvailable(!next); tell(e.message, "error"); }
   };
 
-  const actions = <>{!exit && <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)}/> Share location</label>}
+  const actions = <>{!exit && <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)}/> Share location{share && mode === "none" ? " (paused: no deliveries)" : ""}</label>}
     <button onClick={toggleAvailability} className={cx("rounded-full px-3 py-2 text-xs font-bold", available ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{available ? "Online" : "Offline"}</button></>;
 
   return <WorkspaceFrame exit={exit} title={partner.fullName} subtitle={exit ? "Delivery partner · managing as admin" : "Delivery partner"} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
-    {tab === "active" && <ActiveJobs token={token} tell={tell} refreshMe={refreshMe} available={available}/>}
+    {tab === "active" && mode === "transit" && !share && !exit && <p className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Turn on location sharing so the customer can follow your delivery on the map.<button onClick={() => setShare(true)} className="btn-primary px-3 py-2 text-xs">Share location</button></p>}
+    {tab === "active" && <ActiveJobs token={token} tell={tell} refreshMe={refreshMe} available={available} onMode={setMode}/>}
     {tab === "history" && <History token={token} tell={tell} completed={partner.completedDeliveries}/>}
     {tab === "earnings" && <Earnings token={token} tell={tell}/>}
     {tab === "profile" && <Profile token={token} tell={tell} partner={partner} refreshMe={refreshMe}/>}
@@ -81,6 +94,7 @@ export function DeliveryWorkspace({ token, me, refreshMe, tell, exit }) {
   </WorkspaceFrame>;
 }
 
+import { gpsMessage, jobMode, shareInterval, worthSending } from "../nav.core";
 const JobMap = lazy(() => import("../JobMap")); // Leaflet only loads when a driver opens a map
 
 function JobCard({ job, onAction, busy }) {
@@ -110,11 +124,11 @@ function JobCard({ job, onAction, busy }) {
   </article>;
 }
 
-function ActiveJobs({ token, tell, refreshMe, available }) {
+function ActiveJobs({ token, tell, refreshMe, available, onMode }) {
   const [jobs, setJobs] = useState(null);
   const [busyId, setBusyId] = useState("");
   const load = useCallback(async () => {
-    try { setJobs((await api("/api/delivery/jobs", { token: await token() })).data || []); }
+    try { const list = (await api("/api/delivery/jobs", { token: await token() })).data || []; setJobs(list); onMode?.(jobMode(list)); }
     catch (e) { tell(e.message, "error"); setJobs((j) => j || []); }
   }, [token, tell]);
   useEffect(() => { load(); const id = setInterval(load, 30000); return () => clearInterval(id); }, [load]); // new assignments show up on their own

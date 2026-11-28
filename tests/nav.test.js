@@ -31,3 +31,16 @@ test("gps messages and call links", () => {
   assert.match(gpsMessage(1), /blocked/); assert.match(gpsMessage(3), /too long/); assert.match(gpsMessage(2), /GPS/); assert.match(gpsMessage(1, false), /https/);
   assert.equal(telLink("+919876543210"), "tel:+919876543210"); assert.equal(telLink("9876543210"), "tel:+919876543210"); assert.equal(telLink(""), "");
 });
+
+import { jobMode, shareInterval, worthSending } from "../src/nav.core.js";
+test("location sharing follows the jobs", () => {
+  assert.equal(jobMode([{ status: "on_the_way" }, { status: "assigned" }]), "transit");
+  assert.equal(jobMode([{ status: "accepted" }]), "pending");
+  assert.equal(jobMode([{ status: "delivered" }]), "none"); assert.equal(jobMode(null), "none");
+  assert.equal(shareInterval("transit"), 10_000); assert.equal(shareInterval("pending"), 30_000); assert.equal(shareInterval("none"), null);
+  const p = { lat: 9.9, lng: 76.7, at: 1000 };
+  assert.equal(worthSending(null, p, 2000), true);
+  assert.equal(worthSending(p, { lat: 9.90001, lng: 76.7 }, 5000), false); // ~1 m, 4 s
+  assert.equal(worthSending(p, { lat: 9.9005, lng: 76.7 }, 5000), true);   // ~55 m
+  assert.equal(worthSending(p, { lat: 9.90001, lng: 76.7 }, 62000), true); // heartbeat after a minute
+});

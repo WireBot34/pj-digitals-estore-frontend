@@ -46,3 +46,15 @@ export const telLink = (phone) => {
   if (d.startsWith("+")) return `tel:${d}`;
   return /^[6-9]\d{9}$/.test(d) ? `tel:+91${d}` : `tel:${d}`;
 };
+
+/** What the driver's phone should do about sharing location, given the jobs on screen. */
+export const jobMode = (jobs) => {
+  const list = Array.isArray(jobs) ? jobs : [];
+  if (list.some((j) => ["picked_up", "on_the_way"].includes(j.status))) return "transit";
+  if (list.some((j) => ["assigned", "accepted"].includes(j.status))) return "pending";
+  return "none";
+};
+/** Seconds between location updates: frequent while carrying an order, relaxed before pickup, none when idle. */
+export const shareInterval = (mode) => (mode === "transit" ? 10_000 : mode === "pending" ? 30_000 : null);
+/** Skip an update when the driver has barely moved, unless a minute has passed (so the customer still sees it is live). */
+export const worthSending = (prev, next, nowMs, metres = 15, maxAgeMs = 60_000) => !prev || nowMs - prev.at >= maxAgeMs || haversine(prev, next) >= metres;
