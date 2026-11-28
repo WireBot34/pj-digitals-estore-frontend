@@ -13,6 +13,7 @@ import { api } from "./api";
 import { useMeta } from "./meta";
 import { BrandHead, useBrand } from "./brand";
 import { reportError } from "./errorReport";
+import { PrivatePagesGuard, useSeo } from "./seo";
 import { AuthPrompt, BackToTop, ConfirmProvider, Loading, Logo, Notice, OfflineBanner, Page, cx, usePageTitle } from "./ui";
 import {
   Account, Cart, Checkout, Home, NotificationBell, NotificationsPage, OrderSuccess, Orders, ProductDetail,
@@ -213,6 +214,7 @@ function ScrollManager() {
 
 function NotFound() {
   usePageTitle("Page not found");
+  useSeo({ noindex: true });
   return <Page narrow className="text-center"><p className="font-display text-5xl font-bold text-slate-300">404</p><h1 className="mt-3 font-display text-2xl font-bold">We could not find that page</h1><p className="mt-2 text-sm text-slate-600">The link may be old or mistyped.</p><div className="mt-6 flex justify-center gap-2"><Link to="/" className="btn-primary">Go home</Link><Link to="/shop" className="btn-secondary">Browse products</Link></div></Page>;
 }
 
@@ -224,6 +226,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
   const location = useLocation();
   return <div className="flex min-h-screen flex-col bg-paper">
     <ScrollManager/>
+    <PrivatePagesGuard/>
     {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{season.greeting}</div>}
     {meta.announcement && <div className="bg-ink px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">{meta.announcement}</div>}
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-paper/95">

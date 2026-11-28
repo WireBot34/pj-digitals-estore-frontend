@@ -5,6 +5,8 @@ import { ArrowRight, Bell, Check, ChevronLeft, ChevronRight, Clock, Download, Ed
 import { api, imageOf, money, qs, sized } from "../api";
 import { useBrand, useBusiness } from "../brand";
 import { RepeatButton, RepeatOrders } from "./repeat";
+import { productIdFromParam, productPath } from "../seo.core";
+import { useSeo } from "../seo";
 import { getCoupon, getUsePoints, quotePath, setCoupon, setUsePoints } from "../coupon.core";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { payForCheckout, paymentErrorMessage } from "../razorpay";
@@ -30,13 +32,14 @@ const shopName = (o) => (o.shop && typeof o.shop === "object" ? o.shop.name : ""
 export function Home() {
   usePageTitle();
   const meta = useMeta();
+  const homeBrand = useBrand();
+  useSeo({ title: homeBrand.name, description: homeBrand.description, canonical: "/" });
   const navigate = useNavigate();
   const [featured, setFeatured] = useState([]);
   const [assured, setAssured] = useState([]);
   const [fresh, setFresh] = useState([]);
   const [shops, setShops] = useState([]);
   const [q, setQ] = useState("");
-  const [hint, setHint] = useState(() => { try { return !localStorage.getItem("pj_hint_seen"); } catch { return false; } });
   useEffect(() => {
     // each row loads on its own, so one slow or failing request never blanks the page
     api("/api/products" + qs({ featured: "true", limit: 8 })).then((r) => setFeatured(r.data || [])).catch(() => {});
@@ -48,85 +51,90 @@ export function Home() {
   const shown = new Set([...featured, ...assured].map((p) => p._id));
   const justAdded = fresh.filter((p) => !shown.has(p._id)).slice(0, 8);
   const search = (e) => { e.preventDefault(); recentSearches.add(q); navigate("/shop" + qs({ search: q.trim() })); };
-  const closeHint = () => { try { localStorage.setItem("pj_hint_seen", "1"); } catch { /* ignore */ } setHint(false); };
+
+  // the hero shows real products from the shops (never stock photos); with fewer than three pictures it is text only
+  const tiles = [...featured, ...fresh].filter((p, i, all) => imageOf(p.images) && all.findIndex((x) => x._id === p._id) === i).slice(0, 3);
+  const tileClass = ["col-span-4 row-span-2", "col-span-2", "col-span-2"];
+
+  const shopsSection = shops.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
+    <div className="mb-5 flex items-baseline justify-between">
+      <h2 className="font-display text-xl font-bold sm:text-2xl">Our shops</h2>
+      <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">All shops <ArrowRight size={15}/></Link>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shops.map((s) => {
+      const closed = s.isOpen === false;
+      return <Link key={s._id} to={`/shop?shop=${s._id}`} className="group flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-brand-600">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold group-hover:text-brand-700">{s.name}</h3>
+          {s.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/>{s.location}</p>}
+          <p className={cx("mt-1 inline-flex items-center gap-1.5 text-xs font-semibold", closed ? "text-red-700" : "text-emerald-700")}><span className={cx("h-1.5 w-1.5 rounded-full", closed ? "bg-red-500" : "bg-emerald-500")}/>{closed ? "Closed now" : "Open now"}</p>
+        </div>
+      </Link>;
+    })}</div>
+  </section>;
+
+  const row = (title, to, linkText, items, icon) => items.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
+    <div className="mb-5 flex items-baseline justify-between">
+      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold sm:text-2xl">{icon}{title}</h2>
+      <Link to={to} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">{linkText} <ArrowRight size={15}/></Link>
+    </div>
+    <ProductGrid products={items}/>
+  </section>;
 
   return <main>
     <section className="border-b border-slate-200">
-      <div className="mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-14 sm:pt-14">
-        {hint && <div className="mb-6 flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-          <Truck size={18} className="mt-0.5 shrink-0"/>
-          <p className="flex-1">We deliver in {meta.locations.join(" and ")}.{meta.cashOnDelivery ? " You can pay cash when your order arrives." : ""}</p>
-          <button onClick={closeHint} aria-label="Dismiss" className="-m-1 shrink-0 p-1"><X size={16}/></button>
-        </div>}
-        <h1 className="max-w-2xl font-display text-[2rem] font-bold leading-[1.1] sm:text-5xl">Buy from the shops in your town.</h1>
-        <p className="mt-3 max-w-xl text-base text-slate-600 sm:mt-4 sm:text-lg">Everyday things from local stores in {meta.locations.join(" and ")}, delivered to your door.</p>
-        <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a product" aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-10 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-12 lg:gap-12">
+        <div className={tiles.length === 3 ? "lg:col-span-6" : "lg:col-span-12"}>
+          <h1 className="max-w-xl font-display text-[2.4rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">Buy from the shops in your town.</h1>
+          <p className="mt-4 max-w-lg text-base text-slate-600 sm:text-lg">Everyday things from local stores, delivered to your door.</p>
+          <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a product" aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+            </div>
+            <button className="btn-primary h-12 px-5">Search</button>
+          </form>
+          <p className="mt-4 text-sm leading-6 text-slate-600" data-testid="delivering">
+            <Truck size={16} className="mr-1.5 inline text-brand-700" style={{ verticalAlign: "-3px" }}/>Delivering in{" "}
+            {meta.locations.map((l, i) => <React.Fragment key={l}>{i > 0 && (i === meta.locations.length - 1 ? " and " : ", ")}<Link to={`/shops?location=${encodeURIComponent(l)}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-brand-600">{l}</Link></React.Fragment>)}.
+            {meta.cashOnDelivery && " Pay cash when it arrives."}
+          </p>
+          <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+            {meta.categories.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700">{c}</Link>)}
           </div>
-          <button className="btn-primary h-12 px-5">Search</button>
-        </form>
-        <div className="no-scrollbar mt-5 -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-          {meta.categories.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-900">{c}</Link>)}
         </div>
+        {tiles.length === 3 && <div className="grid h-72 grid-cols-6 grid-rows-2 gap-2 sm:h-96 lg:col-span-6 lg:h-[30rem] lg:gap-3" data-testid="hero-tiles">
+          {tiles.map((p, i) => <Link key={p._id} to={productPath(p)} style={{ animationDelay: `${i * 90}ms` }} className={cx("rise group relative overflow-hidden rounded-xl bg-slate-200", tileClass[i])}>
+            <img src={sized(imageOf(p.images), "md")} alt={p.name} decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
+            <span className="absolute bottom-2 left-2 right-2 flex max-w-full items-baseline gap-2 rounded-md bg-white/95 px-2.5 py-1.5 text-slate-900 shadow-sm sm:bottom-3 sm:left-3 sm:right-auto">
+              <span className="price text-sm font-bold sm:text-base">{money(p.price)}</span>
+              <span className="truncate text-xs text-slate-600">{p.shop?.name || p.name}</span>
+            </span>
+          </Link>)}
+        </div>}
       </div>
     </section>
 
     <AdHero placement="home"/>
 
-    {featured.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-bold sm:text-2xl">Featured</h2>
-        <Link to="/shop" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">All products <ArrowRight size={15}/></Link>
-      </div>
-      <ProductGrid products={featured}/>
-    </section>}
-
-    {assured.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold sm:text-2xl"><ShieldCheck size={22} className="text-green-700"/> Assured picks</h2>
-        <Link to="/shop?assured=true" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">See all <ArrowRight size={15}/></Link>
-      </div>
-      <ProductGrid products={assured}/>
-    </section>}
-
-    {justAdded.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-bold sm:text-2xl">Just added</h2>
-        <Link to="/shop" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">Browse all <ArrowRight size={15}/></Link>
-      </div>
-      <ProductGrid products={justAdded}/>
-    </section>}
-
-    {shops.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-bold sm:text-2xl">Our shops</h2>
-        <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">All shops <ArrowRight size={15}/></Link>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
-        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={22} strokeWidth={1.5}/></div>}</div>
-        <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.isOpen === false ? "Closed now" : "Open"}/></div>{s.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/>{s.location}</p>}</div>
-      </Link>)}</div>
-    </section>}
+    {row("Featured", "/shop", "All products", featured)}
+    {shopsSection}
+    {row("Assured picks", "/shop?assured=true", "See all", assured, <ShieldCheck size={22} className="text-green-700"/>)}
+    {row("Just added", "/shop", "Browse all", justAdded)}
 
     <RecentlyViewed className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14"/>
 
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-3">
+    <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+      <div className="grid gap-6 sm:grid-cols-3 sm:gap-8">
         {[
           [Store, "Local shops", "Every product comes from a shop you can actually visit."],
           [Truck, "Delivered by partners nearby", "Track your order from the shop to your door."],
           [ShoppingBag, "Pay on delivery", "Pay in cash when it arrives, or online where the shop allows it."],
-        ].map(([Icon, title, body]) => <div key={title} className="bg-paper p-5 sm:p-6">
-          <Icon size={20} className="text-brand-700" strokeWidth={1.75}/>
-          <h3 className="mt-3 font-semibold">{title}</h3>
-          <p className="mt-1 text-sm text-slate-600">{body}</p>
+        ].map(([Icon, title, body]) => <div key={title} className="border-t-2 border-brand-600 pt-4">
+          <h3 className="flex items-center gap-2 font-semibold"><Icon size={18} className="text-brand-700" strokeWidth={1.75}/>{title}</h3>
+          <p className="mt-1.5 text-sm text-slate-600">{body}</p>
         </div>)}
-      </div>
-      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <span className="text-slate-500">Delivering in</span>
-        {meta.locations.map((l) => <Link key={l} to={`/shops?location=${encodeURIComponent(l)}`} className="inline-flex items-center gap-1 font-semibold text-slate-900 hover:text-brand-700"><MapPin size={15}/>{l}</Link>)}
       </div>
     </section>
   </main>;
@@ -138,7 +146,7 @@ export function ProductCard({ p }) {
   const off = discountOf(p);
   const out = !(p.stock > 0);
   const meta = useMeta();
-  return <Link to={`/product/${p._id}`} className="group block">
+  return <Link to={productPath(p)} className="group block">
     <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-slate-200/60">
       {img
         ? <img src={sized(img, "md")} alt={p.name} loading="lazy" decoding="async" className={cx("h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]", out && "opacity-60")}/>
@@ -237,6 +245,14 @@ export function Shop({ tell }) {
   const [shopInfo, setShopInfo] = useState(null);
   const [sheet, setSheet] = useState(false);
   usePageTitle(shopInfo ? shopInfo.name : category || "Products");
+  // only a clean category page or one shop's page belongs in search; filters, sorting, searches and paging do not
+  const cleanListing = !search && !sp.get("search") && !sp.get("page") && !sp.get("sort") && !location && !minPrice && !maxPrice && !inStock && !assured && !(category && shop);
+  useSeo({
+    title: shopInfo ? shopInfo.name : category || "All products",
+    description: shopInfo ? (shopInfo.description || `${shopInfo.name}: shop online and get it delivered.`).slice(0, 160) : category ? `Buy ${category.toLowerCase()} from local shops, delivered to your door.` : "Browse everything sold by local shops, delivered to your door.",
+    canonical: shop && !category ? `/shop?shop=${shop}` : category && !shop ? `/shop?category=${encodeURIComponent(category)}` : "/shop",
+    noindex: !cleanListing,
+  });
 
   const setParams = useCallback((changes, keepPage = false) => {
     setSp((prev) => {
@@ -289,7 +305,7 @@ export function Shop({ tell }) {
   return <Page>
     <AdStrip placement="catalogue" shop={shop}/>
     {shopInfo ? <header className="mb-6 flex flex-wrap items-start gap-4 sm:mb-8">
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <img src={sized(shopInfo.logo, "sm")} alt="" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={26} strokeWidth={1.5}/></div>}</div>
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <img src={sized(shopInfo.logo, "sm")} alt={`${shopInfo.name} logo`} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={26} strokeWidth={1.5}/></div>}</div>
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{shopInfo.name}</h1>
         <p className="mt-1 text-sm text-slate-500">{shopInfo.location}{shopInfo.addressLine ? `, ${shopInfo.addressLine}` : ""}</p>
@@ -309,7 +325,7 @@ export function Shop({ tell }) {
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17}/>
             <input value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => { setRecents(recentSearches.list()); setFocused(true); }} onBlur={() => { setTimeout(() => setFocused(false), 150); if (search.trim()) commitSearch(search); }} onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); } }} placeholder="Search products" aria-label="Search products" enterKeyHint="search" className="input w-full pl-10"/>
             {focused && search.trim().length >= 2 && suggestions.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" role="listbox" aria-label="Suggestions">
-              {suggestions.map((x) => <Link key={x._id} to={`/product/${x._id}`} onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50" role="option"><span className="truncate">{x.name}</span><span className="shrink-0 text-xs text-slate-400">{x.category}</span></Link>)}
+              {suggestions.map((x) => <Link key={x._id} to={productPath(x)} onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50" role="option"><span className="truncate">{x.name}</span><span className="shrink-0 text-xs text-slate-400">{x.category}</span></Link>)}
             </div>}
             {focused && !search && recents.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
               <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500"><span>Recent searches</span><button onMouseDown={(e) => e.preventDefault()} onClick={() => { recentSearches.clear(); setRecents([]); }} className="font-medium hover:text-slate-900">Clear</button></div>
@@ -501,7 +517,8 @@ function Lightbox({ images, index, setIndex, close, alt }) {
 export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
   const brand = useBrand();
   const BUSINESS = useBusiness();
-  const { id } = useParams();
+  const { id: param } = useParams();
+  const id = productIdFromParam(param) || param; // /product/<slug>-<id> or an old /product/<id>
   const navigate = useNavigate();
   const meta = useMeta();
   const [p, setP] = useState(null);
@@ -516,6 +533,14 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
   const [more, setMore] = useState({ shop: [], similar: [] });
   const swipe = useRef(null);
   usePageTitle(p?.name);
+  const path = p && p._id === id ? productPath(p) : "";
+  useSeo(path ? {
+    title: p.name,
+    description: `${p.name} for ${money(p.price)}${p.stock > 0 ? ", in stock" : ", out of stock"}${p.shop?.name ? `, sold by ${p.shop.name}` : ""}. ${String(p.description || "").replace(/\s+/g, " ").slice(0, 110)}`.trim().slice(0, 160),
+    canonical: path, image: imageOf(p.images),
+    jsonLd: { "@context": "https://schema.org", "@type": "Product", name: p.name, description: String(p.description || "").slice(0, 5000), ...(p.images?.length ? { image: p.images.slice(0, 6) } : {}), ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}), ...(p.sku ? { sku: p.sku } : {}), ...(p.ratings?.count > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(p.ratings.average.toFixed(1)), reviewCount: p.ratings.count } } : {}), offers: { "@type": "Offer", url: `${window.location.origin}${path}`, priceCurrency: "INR", price: Number(p.price), availability: p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock" } },
+  } : {});
+  useEffect(() => { if (path && `/product/${param}` !== path) navigate(path, { replace: true }); }, [path, param, navigate]);
 
   const loadProduct = useCallback(() => { setFailed(false); return api(`/api/products/${id}`).then((r) => setP(r.data)).catch((e) => { setFailed(true); tell(e.message, "error"); }).finally(() => setLoading(false)); }, [id, tell]);
   useEffect(() => { setLoading(true); setShot(0); setQty(1); setSize(""); setAdded(false); loadProduct(); }, [loadProduct]);
@@ -586,7 +611,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
             : <div className="grid h-full place-items-center text-slate-400"><Package size={48} strokeWidth={1.25}/></div>}
           {imgs.length > 1 && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">{shot + 1} / {imgs.length}</span>}
         </div>
-        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><img src={sized(src, "sm")} alt="" className="h-full w-full object-cover"/></button>)}</div>}
+        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><img src={sized(src, "sm")} alt={`${p.name}, photo ${i + 1}`} className="h-full w-full object-cover"/></button>)}</div>}
       </div>
 
       <div>
@@ -667,7 +692,7 @@ function GuestCartView() {
       <FreeDeliveryBar subtotal={total}/>
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {items.map((it) => <li key={`${it.id}-${it.size}`} className="flex gap-3 py-4 sm:gap-4">
-          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img src={sized(it.image, "sm")} className="h-full w-full object-cover" alt=""/>}</Link>
+          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{it.name}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p></div><p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p></div>
             <div className="mt-auto flex items-center justify-between pt-3">
@@ -693,7 +718,7 @@ function CartLine({ it, update, remove }) {
   const stock = Number(p.stock);
   const gone = p.isActive === false || stock === 0;
   return <li className="flex gap-3 py-4 sm:gap-4">
-                      <Link to={p._id ? `/product/${p._id}` : "#"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt=""/>}</Link>
+                      <Link to={p._id ? `/product/${p._id}` : "#"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt={p.name || ""}/>}</Link>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{p.name || "Product"}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p>
@@ -1246,7 +1271,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
         <RefundLine refund={o.refund}/>
         {o.orderStatus === "cancelled" && (o.cancelledBy || o.cancelReason) && <p className="mt-2 text-xs text-slate-600">Cancelled by {o.cancelledBy === "customer" ? "you" : o.cancelledBy === "shop" ? (shopName(o) || "the shop") : "our team"}{cancelLabel(meta, o) ? <>: <b>{cancelLabel(meta, o)}</b></> : ""}{o.cancelNote ? ` (${o.cancelNote})` : ""}.</p>}
         <ul className="mt-4 space-y-3 border-t border-slate-100 pt-4">{(o.items || []).map((it, i) => <li key={i} className="flex items-center gap-3 text-sm">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt=""/>}</div>
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt={it.name || it.product?.name || ""}/>}</div>
           <span className="min-w-0 flex-1 text-slate-700">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""} <span className="text-slate-400">× {it.quantity}</span></span>
           <span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span>
         </li>)}</ul>
@@ -1399,7 +1424,7 @@ export function Shops({ tell }) {
       {loading ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24"/>)}</div>
         : failed ? <ErrorState title="Could not load shops" onRetry={() => setRetry((n) => n + 1)}/>
           : shops.length ? <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
             <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.isOpen === false ? "Closed now" : "Open"}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
           </Link>)}</div> : <Empty title="No shops found" detail="Try another area or search."/>}
     </div>
