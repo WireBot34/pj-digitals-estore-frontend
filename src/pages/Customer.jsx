@@ -15,6 +15,8 @@ import { guestCart, recentSearches, recentlyViewed } from "../lib/store";
 import { useInstall } from "../pwa";
 import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle } from "../ui";
 import { LEGAL } from "./Legal";
+import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
+import { parsePhone } from "../phone.core";
 
 // 8-80 plain characters; the server ignores anything else
 const newAttemptKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
@@ -817,18 +819,13 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
 const blankAddress = { fullName: "", phone: "", street: "", city: "", state: "", zipCode: "", country: "India", location: "", landmark: "", latitude: "", longitude: "" };
 const ADDRESS_FIELDS = ["fullName", "phone", "street", "city", "state", "zipCode", "country", "location", "landmark"];
 
-/** "+91 98765 43210", "098765 43210" and "9876543210" all become 9876543210. */
-export const normalizePhone = (v) => {
-  let d = String(v || "").replace(/\D/g, "");
-  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
-  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
-  return d;
-};
+/** "+91 98765 43210", "098765 43210" and "9876543210" all become +919876543210; anything that is not a valid number becomes "". */
+export const normalizePhone = (v) => parsePhone(v).e164 || "";
 
 export function validateAddress(f) {
   const e = {};
   if (!f.fullName.trim()) e.fullName = "Enter the name of the person receiving the order";
-  if (!/^[6-9]\d{9}$/.test(normalizePhone(f.phone))) e.phone = "Enter a 10-digit mobile number";
+  if (!parsePhone(f.phone).valid) e.phone = "Enter a valid mobile number for the chosen country code";
   if (f.street.trim().length < 5) e.street = "Enter the full street address";
   if (!f.location) e.location = "Choose your delivery area";
   if (!f.city.trim()) e.city = "Enter the city or town";
@@ -838,35 +835,14 @@ export function validateAddress(f) {
   return e;
 }
 
-/** Optional map pin: the phone's own location, so the delivery partner can open the exact spot in Maps. */
-function PinField({ form, setForm }) {
-  const [state, setState] = useState("");
-  const locate = () => {
-    if (!navigator.geolocation) { setState("This phone can't share its location."); return; }
-    setState("Finding you...");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { setForm({ ...form, latitude: Number(pos.coords.latitude.toFixed(6)), longitude: Number(pos.coords.longitude.toFixed(6)) }); setState(""); },
-      (err) => setState(err.code === 1 ? "Location permission is off. You can still order without a pin." : "Could not get your location. You can still order without a pin."),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
-  };
-  return <div className="sm:col-span-2 rounded-lg bg-slate-50 p-3 text-sm">
-    <p className="font-medium">Map pin <span className="font-normal text-slate-500">(optional, helps the delivery partner find you)</span></p>
-    {hasPin(form)
-      ? <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="text-green-700">Pin saved</span><a className="underline" href={mapsLink(form)} target="_blank" rel="noreferrer">Check in Maps</a><button type="button" className="underline" onClick={() => setForm({ ...form, latitude: "", longitude: "" })}>Remove pin</button></p>
-      : <button type="button" onClick={locate} className="btn-secondary mt-2 px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>}
-    {state && <p className="mt-1 text-xs text-slate-600" role="status">{state}</p>}
-  </div>;
-}
-
-export function AddressFields({ form, setForm, locations, errors = {} }) {
+export function AddressFields({ form, setForm, locations, errors = {}, token }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const bad = (k) => ({ "aria-invalid": errors[k] ? "true" : undefined, "aria-describedby": errors[k] ? `err-${k}` : undefined });
   const Err = ({ k }) => (errors[k] ? <p id={`err-${k}`} className="mt-1 text-xs font-medium text-red-700">{errors[k]}</p> : null);
   const cls = (k) => cx("input mt-1 w-full", errors[k] && "border-red-500");
   return <div className="grid gap-4 sm:grid-cols-2">
     <div><label className="label" htmlFor="a-name">Recipient name</label><input id="a-name" className={cls("fullName")} autoComplete="name" value={form.fullName} onChange={set("fullName")} {...bad("fullName")}/><Err k="fullName"/></div>
-    <div><label className="label" htmlFor="a-phone">Mobile number</label><input id="a-phone" className={cls("phone")} inputMode="tel" autoComplete="tel" placeholder="10-digit number" value={form.phone} onChange={set("phone")} {...bad("phone")}/><Err k="phone"/></div>
+    <div><label className="label" htmlFor="a-phone">Mobile number</label><PhoneField id="a-phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} invalid={!!errors.phone} describedBy={errors.phone ? "err-phone" : undefined}/><Err k="phone"/></div>
     <div className="sm:col-span-2"><label className="label" htmlFor="a-street">Street address</label><input id="a-street" className={cls("street")} autoComplete="street-address" value={form.street} onChange={set("street")} {...bad("street")}/><Err k="street"/></div>
     <div><label className="label" htmlFor="a-area">Delivery area</label><select id="a-area" className={cls("location")} value={form.location} onChange={set("location")} {...bad("location")}><option value="">Select area</option>{locations.map((l) => <option key={l}>{l}</option>)}</select><Err k="location"/></div>
     <div><label className="label" htmlFor="a-landmark">Landmark (optional)</label><input id="a-landmark" className="input mt-1 w-full" value={form.landmark} onChange={set("landmark")}/></div>
@@ -874,7 +850,7 @@ export function AddressFields({ form, setForm, locations, errors = {} }) {
     <div><label className="label" htmlFor="a-state">State</label><input id="a-state" className={cls("state")} value={form.state} onChange={set("state")} {...bad("state")}/><Err k="state"/></div>
     <div><label className="label" htmlFor="a-pin">PIN code</label><input id="a-pin" className={cls("zipCode")} inputMode="numeric" autoComplete="postal-code" maxLength={6} value={form.zipCode} onChange={(e) => setForm({ ...form, zipCode: e.target.value.replace(/\D/g, "") })} {...bad("zipCode")}/><Err k="zipCode"/></div>
     <div><label className="label" htmlFor="a-country">Country</label><input id="a-country" className={cls("country")} value={form.country} onChange={set("country")} {...bad("country")}/><Err k="country"/></div>
-    <PinField form={form} setForm={setForm}/>
+    <PinPicker form={form} setForm={setForm} locations={locations} token={token}/>
   </div>;
 }
 
@@ -910,7 +886,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
       setQuote(q?.data || null);
       const list = Array.isArray(a.data) ? a.data : [];
       setAddresses(list);
-      setAddressId((list.find((x) => x.isDefault) || list[0])?._id || "");
+      setAddressId((prev) => (prev && list.some((x) => x._id === prev) ? prev : (list.find((x) => x.isDefault) || list[0])?._id || ""));
     } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); }
   }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
@@ -941,6 +917,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (addressId && addresses.find((x) => x._id === addressId)?.phoneMissing) { tell("Add a mobile number to this address first.", "error"); return; }
     if (!addressId) {
       const found = validateAddress(form);
       setErrors(found);
@@ -1007,11 +984,11 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
           <div className="mt-3 space-y-2">
             {addresses.map((a) => <label key={a._id} className={choice(addressId === a._id)}>
               <input type="radio" name="addr" checked={addressId === a._id} onChange={() => setAddressId(a._id)} className="mt-1"/>
-              <div className="min-w-0 text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && <span className="font-normal text-slate-500">· {a.phone}</span>} {a.isDefault && <Pill tone="blue">default</Pill>}</p><p className="mt-0.5 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
+              <div className="min-w-0 text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && <span className="font-normal text-slate-500">· {a.phone}</span>} {a.isDefault && <Pill tone="blue">default</Pill>}</p><p className="mt-0.5 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}{a.phoneMissing && <p className="mt-1 text-xs font-semibold text-amber-700">Mobile number missing</p>}{a.phoneMissing && addressId === a._id && <FixPhone address={a} token={token} tell={tell} onSaved={load}/>}</div>
             </label>)}
             <label className={choice(addressId === "")}><input type="radio" name="addr" checked={addressId === ""} onChange={() => setAddressId("")} className="mt-1"/><span className="text-sm font-semibold">Use a new address</span></label>
           </div>
-          {addressId === "" && <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors}/><label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)}/> Save this address to my account</label></div>}
+          {addressId === "" && <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors} token={token}/><label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)}/> Save this address to my account</label></div>}
         </section>
 
         <section>
@@ -1354,12 +1331,12 @@ export function Account({ token, signedIn, user, role, tell }) {
     <section className="mt-10">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Delivery addresses</h2>{!editing && <button onClick={startNew} className="btn-primary px-4 py-2"><Plus size={16}/> Add</button>}</div>
       {!editing && <div className="mt-4 space-y-3">{addresses.length ? addresses.map((a) => <div key={a._id} className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && <span className="font-normal text-slate-500">· {a.phone}</span>}</p><div className="mt-1 flex gap-1.5"><Pill tone="gray">{a.type}</Pill>{a.isDefault && <Pill tone="blue">default</Pill>}</div><p className="mt-2 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
+        <div className="text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && !a.phoneMissing && <span className="font-normal text-slate-500">· {a.phone}</span>}</p><div className="mt-1 flex gap-1.5"><Pill tone="gray">{a.type}</Pill>{a.isDefault && <Pill tone="blue">default</Pill>}{a.phoneMissing && <Pill tone="amber">no mobile number</Pill>}</div>{a.phoneMissing && <FixPhone address={a} token={token} tell={tell} onSaved={load}/>}<p className="mt-2 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{!a.isDefault && <button onClick={() => makeDefault(a)} className="btn-secondary px-3 py-1.5 text-xs">Make default</button>}<button onClick={() => startEdit(a)} className="btn-secondary px-3 py-1.5 text-xs"><Edit3 size={14}/> Edit</button><a href={mapsLink(a)} target="_blank" rel="noreferrer" className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Map</a><button onClick={() => remove(a)} className="btn-secondary px-3 py-1.5 text-xs text-red-700"><Trash2 size={14}/> Delete</button></div>
       </div>) : <p className="text-sm text-slate-500">No saved addresses yet.</p>}</div>}
       {editing && <form onSubmit={submit} noValidate className="mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="mb-4"><label className="label" htmlFor="a-type">Address type</label><select id="a-type" className="input mt-1 w-full sm:w-48" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}><option>Home</option><option>Work</option><option>Other</option></select></div>
-        <AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors}/>
+        <AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors} token={token}/>
         <label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!form.isDefault} onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}/> Make this my default address</label>
         <div className="mt-5 flex gap-3"><button disabled={loading} className="btn-primary flex-1 sm:flex-none">{loading ? "Saving..." : "Save address"}</button><button type="button" onClick={() => setEditing(null)} className="btn-secondary flex-1 sm:flex-none">Cancel</button></div>
       </form>}
