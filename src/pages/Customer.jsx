@@ -18,6 +18,7 @@ import { LEGAL } from "./Legal";
 import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
 import { parsePhone } from "../phone.core";
 import { TrackingPanel } from "../TrackingPanel";
+import { InvoiceDocument, InvoiceModal } from "../Invoice";
 
 // 8-80 plain characters; the server ignores anything else
 const newAttemptKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
@@ -799,7 +800,8 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
                 <CouponBox quote={quote} onChange={load}/>
                 <dl className="mt-4 space-y-2 text-sm">
                   <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="price font-medium">{money(quote ? quote.summary.subtotal : cart.totalAmount)}</dd></div>
-                  <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added when you order</span>}</dd></div>
+                  <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-400">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added when you order</span>}</dd></div>
+                  {quote?.coupon && quote.summary.shippingDiscount > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="font-medium">Free delivery</dd></div>}
                   {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
           {quote?.loyalty?.applied > 0 && <div className="flex justify-between text-green-700"><dt>Points used</dt><dd className="price font-medium">−{money(quote.loyalty.applied)}</dd></div>}
                   {quote?.summary.tax > 0 && <div className="flex justify-between"><dt className="text-slate-600">GST</dt><dd className="price font-medium">{money(quote.summary.tax)}</dd></div>}
@@ -1016,8 +1018,9 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
         <PointsBox loyalty={quote?.loyalty} onChange={reloadQuote}/>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="price font-medium">{money(quote ? quote.summary.subtotal : cart.totalAmount)}</dd></div>
-          <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added on your order slip</span>}</dd></div>
-          {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
+          <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-400">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added on your order slip</span>}</dd></div>
+          {quote?.coupon && quote.summary.shippingDiscount > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="font-medium">Free delivery</dd></div>}
+                  {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
           {quote?.loyalty?.applied > 0 && <div className="flex justify-between text-green-700"><dt>Points used</dt><dd className="price font-medium">−{money(quote.loyalty.applied)}</dd></div>}
           {quote?.summary.tax > 0 && <div className="flex justify-between"><dt className="text-slate-600">GST</dt><dd className="price font-medium">{money(quote.summary.tax)}</dd></div>}
           <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold"><dt>{payment === "cod" ? "Pay in cash" : "Total"}</dt><dd className="price">{money(total)}</dd></div>
@@ -1061,29 +1064,13 @@ function PointsBox({ loyalty: l, onChange }) {
 
 /* ------------------------------------------------------------ Order slip */
 /** Printable slip. Kept off-screen and revealed only when printing. Never says "tax invoice" unless a GSTIN is set in config. */
-function Slip({ orders, method }) {
+function Slip({ orders }) {
   const BUSINESS = useBusiness();
   const meta = useMeta();
   const gst = !!(meta.gstRegistered ?? BUSINESS.gstRegistered);
   const gstin = meta.gstin || BUSINESS.gstin;
-  const date = (d) => new Date(d || Date.now()).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
-  return <div id="slip" className="slip-offscreen p-6 text-sm text-black">
-    <div className="flex items-start justify-between border-b border-black pb-3"><div><p className="text-lg font-bold">{BUSINESS.name}</p><p className="text-xs">{BUSINESS.domain}</p>{gst && gstin && <p className="text-xs">GSTIN: {gstin}</p>}</div><p className="text-right text-xs font-bold uppercase">{orders.some((o) => o.invoiceNumber) ? "Invoice" : gst ? "Order slip" : "Order slip (not a tax invoice)"}</p></div>
-    {orders.map((o) => {
-      const a = o.shippingAddress || {};
-      const sub = o.subtotal ?? (o.items || []).reduce((s, it) => s + it.price * it.quantity, 0);
-      return <section key={o._id || o.orderNumber} className="mt-4 break-inside-avoid border-b border-dashed border-black pb-4">
-        {o.invoiceNumber && <div className="flex justify-between"><b>Invoice No. {o.invoiceNumber}</b><span>{date(o.invoiceDate || o.deliveredAt)}</span></div>}
-        <div className="flex justify-between"><b>Order {o.orderNumber}</b><span>{date(o.createdAt)}</span></div>
-        {shopName(o) && <p>Sold by: {shopName(o)}{o.shop?.addressLine ? `, ${o.shop.addressLine}` : ""}</p>}
-        {(a.fullName || a.street) && <p>Deliver to: {[a.fullName, a.phone, a.street, a.location, a.city, a.state, a.zipCode].filter(Boolean).join(", ")}</p>}
-        <table className="keep-table mt-2 w-full text-left"><thead><tr><th className="py-1">Item</th><th>Qty</th><th className="text-right">Amount</th></tr></thead><tbody>{(o.items || []).map((it, i) => <tr key={i}><td className="py-0.5">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""}</td><td>{it.quantity}</td><td className="text-right">{money(it.price * it.quantity)}</td></tr>)}</tbody></table>
-        <div className="mt-2 ml-auto w-56 space-y-0.5"><p className="flex justify-between"><span>Subtotal</span><span>{money(sub)}</span></p><p className="flex justify-between"><span>Delivery</span><span>{money(o.shippingCost || 0)}</span></p>{o.tax > 0 && <p className="flex justify-between"><span>Tax</span><span>{money(o.tax)}</span></p>}<p className="flex justify-between border-t border-black pt-1 font-bold"><span>Total</span><span>{money(o.totalAmount)}</span></p></div>
-        <p className="mt-2 text-xs">{(o.paymentMethod || method) === "cod" ? `Pay ${money(o.totalAmount)} in cash on delivery.` : `Payment: ${o.paymentStatus || "pending"}`}</p>
-      </section>;
-    })}
-    {orders.some((o) => o.invoiceNumber) && !gst && <p className="mt-3 text-xs">GST is not charged on this invoice (seller not registered under GST).</p>}
-    <p className="mt-4 text-xs">Questions? {BUSINESS.phone || "Use the Help page"}{BUSINESS.email ? ` · ${BUSINESS.email}` : ""} · {BUSINESS.domain}/legal/contact</p>
+  return <div id="slip" className="slip-offscreen">
+    {orders.map((o) => <div key={o._id || o.orderNumber} className="inv-page"><InvoiceDocument order={o} business={BUSINESS} gst={gst} gstin={gstin}/></div>)}
   </div>;
 }
 
@@ -1157,6 +1144,7 @@ const inTab = (o, tab) => tab === "all" || (tab === "active" ? !["delivered", "c
 export function Orders({ token, signedIn, refreshCartCount, tell }) {
   usePageTitle("Orders");
   const meta = useMeta();
+  const BUSINESS = useBusiness();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [orders, setOrders] = useState([]);
@@ -1166,6 +1154,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
   const [busyId, setBusyId] = useState("");
   const [tab, setTab] = useState("all");
   const [printing, setPrinting] = useState(null);
+  const [viewing, setViewing] = useState(null); // the invoice open in the preview
   const [repeatKey, setRepeatKey] = useState(0); // bumped when a new repeat order is saved
   const load = useCallback(async () => { if (!signedIn) { setLoading(false); return; } setFailed(false); try { const r = await api("/api/orders", { token: await token() }); setOrders(r.data || []); } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); } }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
@@ -1183,7 +1172,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
   };
   const invoice = async (o) => {
     setBusyId(o._id);
-    try { const r = await api(`/api/orders/${o._id}/invoice`, { token: await token(), method: "POST" }); setPrinting(r.data); load(); } // the server gives it its number the first time
+    try { const r = await api(`/api/orders/${o._id}/invoice`, { token: await token(), method: "POST" }); setViewing(r.data); load(); } // the server gives it its number the first time
     catch (e) { tell(e.message, "error"); } finally { setBusyId(""); }
   };
   const payNow = async (o) => {
@@ -1246,12 +1235,13 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
           {o.orderStatus === "delivered" && <RepeatButton order={o} token={token} tell={tell} onSaved={() => setRepeatKey((k) => k + 1)}/>}
           {o.orderStatus === "delivered"
             ? <button disabled={busyId === o._id} onClick={() => invoice(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Invoice</button>
-            : <button onClick={() => setPrinting(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Order slip</button>}
+            : <button onClick={() => setViewing(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Order slip</button>}
         </div>
         {tracking === o._id && <TrackingPanel orderId={o._id} token={token} shop={o.shop && typeof o.shop === "object" ? o.shop : null}/>}
       </article>;
     }) : <Empty title={orders.length ? "No orders here" : "No orders yet"} detail={orders.length ? "Try another tab." : "Your orders will appear here after checkout."} action={!orders.length && <Link to="/shop" className="btn-primary">Browse products</Link>}/>}</div>
-    {printing && <Slip orders={[printing]} method={printing.paymentMethod}/>}
+    {viewing && <InvoiceModal order={viewing} business={BUSINESS} gst={!!(meta.gstRegistered ?? BUSINESS.gstRegistered)} gstin={meta.gstin || BUSINESS.gstin} close={() => setViewing(null)} onPrint={() => setPrinting(viewing)} tell={tell}/>}
+    {printing && <Slip orders={[printing]}/>}
     {cancelling && <ReasonSheet message={`${cancelling.orderNumber || "This order"} will be cancelled. You can order again any time.`} reasons={meta.cancelReasons?.customer || []} onConfirm={doCancel} onClose={() => setCancelling(null)}/>}
   </Page>;
 }
