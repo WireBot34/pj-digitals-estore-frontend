@@ -15,6 +15,7 @@ import { LocationsAdmin } from "./admin/locations";
 import { RefundsAdmin } from "./admin/refunds";
 import { CouponsAdmin } from "./admin/coupons";
 import { InsightsAdmin } from "./admin/insights";
+import { FeedAdmin } from "./admin/feed";
 import { SupportPanel } from "./SupportPanel";
 import { ShopOwnerWorkspace } from "./ShopOwner";
 import { DeliveryWorkspace } from "./Delivery";
@@ -36,7 +37,7 @@ export function AdminShell({ token, user, signOut, tell }) {
   const [mobile, setMobile] = useState(false);
   const meta = useMeta();
   const [acting, setActing] = useState(null); // { kind: "shop" | "driver", entity }
-  const nav = [["overview", "Overview", LayoutDashboard], ["products", "Products", Package], ["categories", "Categories", Tags], ["locations", "Locations", MapPin], ["orders", "Orders", ClipboardList], ["deliveries", "Deliveries", Truck], ["shops", "Shops", Store], ["drivers", "Delivery partners", UserCog], ["users", "Users", Users], ["ads", "Advertisements", Megaphone], ["payouts", "Payouts", Banknote], ["refunds", "Refunds", CreditCard], ["coupons", "Coupons", Ticket], ["insights", "Insights", BarChart3], ["support", "Support", LifeBuoy], ["activity", "Activity log", History], ["settings", "Settings", Settings]];
+  const nav = [["overview", "Overview", LayoutDashboard], ["products", "Products", Package], ["categories", "Categories", Tags], ["locations", "Locations", MapPin], ["orders", "Orders", ClipboardList], ["deliveries", "Deliveries", Truck], ["shops", "Shops", Store], ["drivers", "Delivery partners", UserCog], ["users", "Users", Users], ["ads", "Advertisements", Megaphone], ["payouts", "Payouts", Banknote], ["refunds", "Refunds", CreditCard], ["coupons", "Coupons", Ticket], ["insights", "Insights", BarChart3], ["feed", "Google feed", Megaphone], ["support", "Support", LifeBuoy], ["activity", "Activity log", History], ["settings", "Settings", Settings]];
   const [tick, setTick] = useState(0); // bump to reload the open section
 
   // "Manage as": the admin runs the real shop / driver workspace, with the backend acting as that account
@@ -75,6 +76,7 @@ export function AdminShell({ token, user, signOut, tell }) {
         {section === "refunds" && <RefundsAdmin key={tick} token={token} tell={tell}/>}
         {section === "coupons" && <CouponsAdmin key={tick} token={token} tell={tell}/>}
         {section === "insights" && <InsightsAdmin key={tick} token={token} tell={tell}/>}
+        {section === "feed" && <FeedAdmin key={tick} token={token} tell={tell}/>}
         {section === "orders" && <Orders key={tick} token={token} tell={tell}/>}
         {section === "deliveries" && <DeliveriesAdmin key={tick} token={token} tell={tell} manageDriver={manageDriver}/>}
         {section === "shops" && <ShopsAdmin key={tick} token={token} tell={tell} manage={manageShop}/>}
@@ -141,7 +143,7 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 export function ProductModal({ product, token, close, save, tell, owner = false, onOpenExisting, initialBarcode = "" }) {
   const meta = useMeta();
-  const [form, setForm] = useState({ name: product?.name || "", description: product?.description || "", price: product?.price ?? "", comparePrice: product?.comparePrice ?? "", category: product?.category || "Other", stock: product?.stock ?? 0, sizes: product?.sizes?.join(", ") || "", isFeatured: !!product?.isFeatured, isAssured: !!product?.isAssured, isActive: product?.isActive !== false, shop: product?.shop?._id || product?.shop || "", barcode: product?.barcode || initialBarcode, sku: product?.sku || "", brand: product?.brand || "", unit: product?.unit || "", costPrice: product?.costPrice ?? "" });
+  const [form, setForm] = useState({ name: product?.name || "", description: product?.description || "", price: product?.price ?? "", comparePrice: product?.comparePrice ?? "", category: product?.category || "Other", stock: product?.stock ?? 0, sizes: product?.sizes?.join(", ") || "", isFeatured: !!product?.isFeatured, isAssured: !!product?.isAssured, isActive: product?.isActive !== false, shop: product?.shop?._id || product?.shop || "", barcode: product?.barcode || initialBarcode, sku: product?.sku || "", brand: product?.brand || "", mpn: product?.mpn || "", condition: product?.condition || "new", unit: product?.unit || "", costPrice: product?.costPrice ?? "" });
   const [found, setFound] = useState(null); // result of the barcode lookup: { inShop, catalog }
   const [scanning, setScanning] = useState(false);
   const [catalogImage, setCatalogImage] = useState(""); // picture borrowed from the shared catalogue
@@ -193,7 +195,7 @@ export function ProductModal({ product, token, close, save, tell, owner = false,
     const fd = new FormData();
     ["name", "description", "price", "stock", "category", ...(owner ? [] : ["isFeatured", "isAssured"]), "isActive"].forEach((k) => fd.append(k, String(form[k])));
     if (form.comparePrice !== "") fd.append("comparePrice", String(form.comparePrice));
-    ["barcode", "sku", "brand", "unit"].forEach((k) => fd.append(k, form[k].trim())); // empty = clear it
+    ["barcode", "sku", "brand", "mpn", "condition", "unit"].forEach((k) => fd.append(k, form[k].trim())); // empty = clear it
     if (owner) fd.append("costPrice", String(form.costPrice).trim());
     if (catalogImage && !product && !files.length) fd.append("catalogBarcode", form.barcode.trim());
     fd.append("sizes", JSON.stringify(form.sizes.split(",").map((s) => s.trim()).filter(Boolean)));
@@ -219,6 +221,8 @@ export function ProductModal({ product, token, close, save, tell, owner = false,
       <div><label className="label">Store price (₹) <span className="font-normal text-slate-400">— what customers pay</span></label><input className="input w-full" type="number" min="0" step="0.01" name="price" required value={form.price} onChange={change}/></div>
       <div><label className="label">MRP / general price (₹) <span className="font-normal text-slate-400">— shown struck through</span></label><input className="input w-full" type="number" min="0" step="0.01" name="comparePrice" value={form.comparePrice} onChange={change}/></div>
       <div><label className="label">Brand</label><input className="input w-full" name="brand" value={form.brand} onChange={change}/></div>
+      <div><label className="label">MPN <span className="font-normal text-slate-400">— manufacturer part number</span></label><input className="input w-full" name="mpn" value={form.mpn} onChange={change}/></div>
+      <div><label className="label">Condition</label><select className="input w-full" name="condition" value={form.condition} onChange={change}><option value="new">New</option><option value="refurbished">Refurbished</option><option value="used">Used</option></select></div>
       <div><label className="label">Unit / pack size</label><input className="input w-full" name="unit" placeholder="pcs, 1 kg, 500 ml" value={form.unit} onChange={change}/></div>
       <div><label className="label">Your SKU / item code</label><input className="input w-full" name="sku" value={form.sku} onChange={change}/></div>
       {owner && <div><label className="label">Cost price (₹) <span className="font-normal text-slate-400">— private, only you see it</span></label><input className="input w-full" type="number" min="0" step="0.01" name="costPrice" value={form.costPrice} onChange={change}/>{margin && <p className={cx("mt-1 text-xs font-semibold", margin.amount < 0 ? "text-red-600" : "text-emerald-700")}>{margin.amount < 0 ? "Selling below cost: " : "Profit per piece: "}{money(Math.abs(margin.amount))} ({margin.pct.toFixed(0)}%)</p>}</div>}
