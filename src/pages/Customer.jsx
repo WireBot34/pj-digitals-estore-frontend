@@ -611,7 +611,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => { if (swipe.current == null || imgs.length < 2) return; const dx = e.changedTouches[0].clientX - swipe.current; if (Math.abs(dx) > 50) stepShot(dx < 0 ? 1 : -1); swipe.current = null; }}>
           {imgs[shot]
-            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><img src={imgs[shot]} className="h-full w-full object-cover" alt={p.name}/></button>
+            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><img src={imgs[shot]} fetchpriority="high" decoding="async" className="h-full w-full object-cover" alt={p.name}/></button>
             : <div className="grid h-full place-items-center text-slate-400"><Package size={48} strokeWidth={1.25}/></div>}
           {imgs.length > 1 && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">{shot + 1} / {imgs.length}</span>}
         </div>
@@ -696,7 +696,7 @@ function GuestCartView() {
       <FreeDeliveryBar subtotal={total}/>
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {items.map((it) => <li key={`${it.id}-${it.size}`} className="flex gap-3 py-4 sm:gap-4">
-          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
+          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img loading="lazy" decoding="async" src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{it.name}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p></div><p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p></div>
             <div className="mt-auto flex items-center justify-between pt-3">
