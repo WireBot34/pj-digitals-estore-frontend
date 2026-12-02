@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import { Empty, Loading } from "../../ui";
 import { SectionHead, Stat, Table } from "./common";
+import { normalizeFeed } from "../../feed.core";
 
 const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
@@ -9,7 +10,7 @@ export function FeedAdmin({ token, tell }) {
   const [d, setD] = useState(null);
   const load = useCallback(async () => {
     setD(null);
-    try { setD((await api("/api/admin/feed/health", { token: await token() })).data); }
+    try { setD(normalizeFeed(await api("/api/admin/feed/health", { token: await token() })) || false); } // the server sends the numbers at the top level, not under .data
     catch (e) { tell(e.message, "error"); setD(false); }
   }, [token, tell]);
   useEffect(() => { load(); }, [load]);
