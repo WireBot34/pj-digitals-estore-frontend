@@ -41,7 +41,7 @@ export function AdHero({ placement = "home" }) {
   return <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">
     <div className="relative overflow-hidden rounded-xl bg-slate-200">
       <Link to={linkOf(ad)} onClick={() => click(ad)} className="block">
-        {ad.image ? <img src={ad.image} alt={ad.title} className="h-44 w-full object-cover sm:h-64 md:h-80"/> : <div className="h-44 sm:h-64 md:h-80"/>}
+        {ad.image ? <img src={ad.image} alt={ad.title} fetchpriority="high" decoding="async" className="h-44 w-full object-cover sm:h-64 md:h-80"/> : <div className="h-44 sm:h-64 md:h-80"/>}
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent sm:bg-gradient-to-r sm:from-black/60 sm:via-black/10"/>
         <div className="absolute inset-0 flex flex-col justify-end p-4 text-white sm:max-w-xl sm:p-8">
           <span className="w-fit rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">Ad{ad.shop?.name ? ` · ${ad.shop.name}` : ""}</span>

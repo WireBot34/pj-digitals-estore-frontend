@@ -10,6 +10,8 @@ import { Stock } from "./StockManager";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
 import { SupportPanel } from "./SupportPanel";
 import { PayoutFields, Stat } from "./admin/common";
+import { HoursEditor } from "../HoursEditor";
+import { closuresForEditor, fromShop, toPayload } from "../hours.core";
 import { PlacementPicker } from "./admin/ops";
 import { AD_PLACEMENT_LABELS } from "../ads";
 
@@ -25,13 +27,17 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
   const [busy, setBusy] = useState(false);
   if (!shop || (!exit && shop.status !== "approved")) return <BlockedCard noun="Shop" entry={shop}/>;
 
+  // manualOpen is the owner's own switch; isOpen / hours is the live answer (switch AND opening hours)
+  const manualOpen = shop.manualOpen !== false;
   const toggleOpen = async () => {
+    let reason = "";
+    if (manualOpen) { reason = window.prompt("Close the shop now? Customers will not be able to order until you reopen it.\n\nReason shown to customers (optional):", "") ; if (reason === null) return; }
     setBusy(true);
-    try { await api("/api/shop/me", { token: await token(), method: "PUT", body: { isOpen: !(shop.isOpen !== false) } }); await refreshMe(); }
+    try { await api("/api/shop/me", { token: await token(), method: "PUT", body: { isOpen: !manualOpen, closedReason: manualOpen ? reason.trim().slice(0, 80) : "" } }); await refreshMe(); }
     catch (e) { tell(e.message, "error"); } finally { setBusy(false); }
   };
-  const open = shop.isOpen !== false;
-  const actions = <button disabled={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", open ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{open ? "Shop is open" : "Shop is closed"}</button>;
+  const live = shop.hours?.text || (manualOpen ? "Open" : "Closed right now");
+  const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
 
   return <WorkspaceFrame exit={exit} title={shop.name} subtitle={exit ? `${shop.location} · managing as admin` : shop.location} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
     {tab === "overview" && <Overview token={token} tell={tell} setTab={setTab}/>}
@@ -145,6 +151,11 @@ function ShopOrders({ token, tell }) {
   };
 
   const [cancelling, setCancelling] = useState(null); // order waiting for a cancel reason
+  const setReady = async (o, ready) => {
+    setBusyId(o._id);
+    try { await api(`/api/shop/orders/${o._id}/ready`, { token: await token(), method: "PUT", body: { ready } }); tell(ready ? "Marked ready. The customer has been told." : "Marked as still being prepared."); await reload(); }
+    catch (e) { tell(e.message, "error"); } finally { setBusyId(""); }
+  };
   const setOrder = async (o, orderStatus, extra = {}) => {
     if (orderStatus === "cancelled" && !extra.reason) { setCancelling(o); return; }
     setBusyId(o._id);
@@ -161,7 +172,7 @@ function ShopOrders({ token, tell }) {
         const d = o.delivery;
         return <article key={o._id} className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-extrabold">{o.orderNumber}</p><p className="text-xs text-slate-500">{new Date(o.createdAt).toLocaleString("en-IN")} · {o.user?.name || "Customer"}</p></div>
-            <div className="flex flex-wrap gap-2"><Pill tone={orderTone(o.orderStatus)}>{statusLabel(meta, o.orderStatus)}</Pill><Pill tone={payTone(o.paymentStatus)}>{o.paymentMethod === "cod" ? "Cash on delivery" : "Online"} · {o.paymentStatus}</Pill></div></div>
+            <div className="flex flex-wrap gap-2"><Pill tone={orderTone(o.orderStatus)}>{o.orderStatus === "processing" && o.readyAt ? "Ready for dispatch" : statusLabel(meta, o.orderStatus)}</Pill><Pill tone={payTone(o.paymentStatus)}>{o.paymentMethod === "cod" ? "Cash on delivery" : "Online"} · {o.paymentStatus}</Pill></div></div>
           <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">{o.items.map((it, i) => <div key={i} className="flex justify-between gap-3 text-sm"><span>{it.name}{it.size ? ` (${it.size})` : ""} × {it.quantity}</span><span className="font-semibold">{money(it.price * it.quantity)}</span></div>)}
             <div className="flex justify-between border-t border-slate-100 pt-2 font-extrabold"><span>Order value</span><span>{money(o.subtotal)}</span></div></div>
           <div className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><div><p className="label">Deliver to</p><p className="mt-1 text-slate-700">{addressLine(o.shippingAddress)}</p>{o.shippingAddress?.phone && <p className="mt-1 text-slate-500">Phone: {o.shippingAddress.phone}</p>}{o.notes && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Note: {o.notes}</p>}</div>
@@ -171,6 +182,7 @@ function ShopOrders({ token, tell }) {
           {o.orderStatus === "cancelled" && (o.cancelledBy || o.cancelReason) && <p className="mt-3 text-xs text-slate-600">Cancelled by {o.cancelledBy === "customer" ? "the customer" : o.cancelledBy === "shop" ? "your shop" : "our team"}{cancelLabel(meta, o) ? <>: <b>{cancelLabel(meta, o)}</b></> : ""}{o.cancelNote ? ` (${o.cancelNote})` : ""}.</p>}
           {["placed", "processing"].includes(o.orderStatus) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
             {o.orderStatus === "placed" && <button disabled={busyId === o._id} onClick={() => setOrder(o, "processing")} className="btn-primary">Accept order</button>}
+            {o.orderStatus === "processing" && <button disabled={busyId === o._id} onClick={() => setReady(o, !o.readyAt)} className={o.readyAt ? "btn-secondary" : "btn-primary"}>{o.readyAt ? "Ready for dispatch ✓ (undo)" : "Mark ready for dispatch"}</button>}
             {o.orderStatus === "processing" && <p className="self-center text-sm text-slate-500">Pack the order — the delivery partner will pick it up.</p>}
             <button disabled={busyId === o._id} onClick={() => setOrder(o, "cancelled")} className="btn-secondary text-red-600">Cancel order</button></div>}
         </article>;
@@ -351,6 +363,7 @@ function Payouts({ token, tell }) {
 function Profile({ token, tell, shop, refreshMe }) {
   const meta = useMeta();
   const [f, setF] = useState({ name: shop.name || "", phone: shop.phone || "", email: shop.email || "", location: shop.location || "", addressLine: shop.addressLine || "", landmark: shop.landmark || "", openingHours: shop.openingHours || "", description: shop.description || "" });
+  const [sched, setSched] = useState(() => { const x = fromShop(shop.schedule); return { ...x, closures: closuresForEditor(x.closures) }; });
   const [logo, setLogo] = useState(null);
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -360,6 +373,7 @@ function Profile({ token, tell, shop, refreshMe }) {
       const body = new FormData();
       Object.entries(f).forEach(([k, v]) => body.append(k, v));
       if (logo) body.append("logo", logo);
+      body.append("schedule", JSON.stringify(toPayload(sched)));
       await api("/api/shop/me", { token: await token(), method: "PUT", body });
       tell("Shop profile saved."); await refreshMe();
     } catch (err) { tell(err.message, "error"); } finally { setSaving(false); }
@@ -373,7 +387,8 @@ function Profile({ token, tell, shop, refreshMe }) {
       <div><label className="label">Location</label><select className="input mt-1 w-full" value={f.location} onChange={set("location")}>{meta.locations.map((l) => <option key={l}>{l}</option>)}</select></div>
       <div className="sm:col-span-2"><label className="label">Address</label><input className="input mt-1 w-full" value={f.addressLine} onChange={set("addressLine")}/></div>
       <div><label className="label">Landmark</label><input className="input mt-1 w-full" value={f.landmark} onChange={set("landmark")}/></div>
-      <div><label className="label">Opening hours</label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")}/></div>
+      <div className="sm:col-span-2"><label className="label">Hours note <span className="font-normal text-slate-400">(optional text shown on your shop page)</span></label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="Closed on Sundays"/></div>
+      <HoursEditor value={sched} onChange={setSched}/>
       <div className="sm:col-span-2"><label className="label">About</label><textarea rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
       <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
     </div>

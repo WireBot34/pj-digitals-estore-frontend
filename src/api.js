@@ -33,7 +33,7 @@ export async function api(path, { token, method = "GET", body, headers = {} } = 
   return data;
 }
 
-export const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value || 0));
+export { money, moneyExact } from "./money.core.js";
 export const imageOf = (images) => Array.isArray(images) ? (typeof images[0] === "string" ? images[0] : images[0]?.url || images[0]?.secure_url || "") : "";
 /**
  * Smaller copy of a stored image for lists and thumbnails ("md" = 640px, "sm" = 240px).

@@ -92,6 +92,7 @@ input[type="radio"],input[type="checkbox"]{accent-color:rgb(var(--brand-600))}
 .skip-link:focus{left:0}
 
 /* ---------- Printing: only the order slip ---------- */
+@page{size:A4;margin:12mm}
 @media print{
   body *{visibility:hidden!important}
   #slip,#slip *{visibility:visible!important}
@@ -147,3 +148,41 @@ html.dark{color:#f3f0ea;background:#14130f}
 .dark .border-amber-200{border-color:rgb(251 191 36 / .35)}
 .dark .border-emerald-100{border-color:rgb(52 211 153 / .35)}
 .dark .bg-slate-950\/50{background-color:rgb(0 0 0 / .6)}
+
+/* one entrance on the home hero tiles; nothing else on the site moves by itself */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.rise{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
+
+
+/* ---------- Invoice document (fixed colours on purpose: it must look the same on screen, on paper and in dark mode) ---------- */
+.inv{background:#fff;color:#18181b;font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:28px 30px;width:100%}
+.inv p{margin:0}
+.inv-sheet{background:#fff;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25);margin-bottom:24px;overflow-x:auto}
+.inv-sheet .inv{min-width:560px}
+.inv-head{display:flex;justify-content:space-between;gap:24px;padding-bottom:16px;border-bottom:2px solid #18181b}
+.inv-brand{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.inv-title{text-align:right}
+.inv-h1{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.inv-strong{font-weight:700}
+.inv-muted{color:#52525b}
+.inv-label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#52525b;margin-bottom:3px}
+.inv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:16px 0}
+.inv-table{width:100%;border-collapse:collapse;margin-top:4px}
+.inv-table th{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#52525b;text-align:right;padding:8px 6px;border-top:1px solid #d4d4d8;border-bottom:1px solid #d4d4d8}
+.inv-table td{text-align:right;padding:8px 6px;border-bottom:1px solid #e4e4e7;vertical-align:top}
+.inv-table .inv-l{text-align:left}
+.inv-table tr{break-inside:avoid}
+.inv-totals{display:flex;flex-direction:column;align-items:flex-end;margin-top:14px;break-inside:avoid}
+.inv-totals dl{margin:0;width:280px}
+.inv-totals dl>div{display:flex;justify-content:space-between;gap:16px;padding:3px 0}
+.inv-totals dt,.inv-totals dd{margin:0}
+.inv-grand{border-top:2px solid #18181b;margin-top:6px;padding-top:8px!important;font-size:16px;font-weight:800}
+.inv-good{color:#15803d}
+.inv-right{text-align:right;margin-top:4px}
+.inv-words{margin-top:10px;font-style:italic;color:#3f3f46}
+.inv-warn{margin-top:8px;padding:6px 10px;background:#fef3c7;color:#92400e;border-radius:4px;font-size:12px}
+.inv-foot{margin-top:22px;padding-top:12px;border-top:1px solid #d4d4d8;font-size:12px;color:#3f3f46;break-inside:avoid}
+.inv-foot p+p{margin-top:3px}
+@media (max-width:640px){.inv-grid{grid-template-columns:1fr}}
+@media print{.inv{padding:0;font-size:12px}.inv-grid{grid-template-columns:repeat(3,1fr)!important}.inv-page{break-after:page}.inv-page:last-child{break-after:auto}}

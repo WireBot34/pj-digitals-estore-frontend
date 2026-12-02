@@ -5,6 +5,8 @@ import { ArrowRight, Bell, Check, ChevronLeft, ChevronRight, Clock, Download, Ed
 import { api, imageOf, money, qs, sized } from "../api";
 import { useBrand, useBusiness } from "../brand";
 import { RepeatButton, RepeatOrders } from "./repeat";
+import { productIdFromParam, productPath } from "../seo.core";
+import { useSeo } from "../seo";
 import { getCoupon, getUsePoints, quotePath, setCoupon, setUsePoints } from "../coupon.core";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { payForCheckout, paymentErrorMessage } from "../razorpay";
@@ -13,6 +15,10 @@ import { guestCart, recentSearches, recentlyViewed } from "../lib/store";
 import { useInstall } from "../pwa";
 import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle } from "../ui";
 import { LEGAL } from "./Legal";
+import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
+import { parsePhone } from "../phone.core";
+import { TrackingPanel } from "../TrackingPanel";
+import { InvoiceDocument, InvoiceModal } from "../Invoice";
 
 // 8-80 plain characters; the server ignores anything else
 const newAttemptKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
@@ -30,13 +36,14 @@ const shopName = (o) => (o.shop && typeof o.shop === "object" ? o.shop.name : ""
 export function Home() {
   usePageTitle();
   const meta = useMeta();
+  const homeBrand = useBrand();
+  useSeo({ title: homeBrand.name, description: homeBrand.description, canonical: "/" });
   const navigate = useNavigate();
   const [featured, setFeatured] = useState([]);
   const [assured, setAssured] = useState([]);
   const [fresh, setFresh] = useState([]);
   const [shops, setShops] = useState([]);
   const [q, setQ] = useState("");
-  const [hint, setHint] = useState(() => { try { return !localStorage.getItem("pj_hint_seen"); } catch { return false; } });
   useEffect(() => {
     // each row loads on its own, so one slow or failing request never blanks the page
     api("/api/products" + qs({ featured: "true", limit: 8 })).then((r) => setFeatured(r.data || [])).catch(() => {});
@@ -48,85 +55,90 @@ export function Home() {
   const shown = new Set([...featured, ...assured].map((p) => p._id));
   const justAdded = fresh.filter((p) => !shown.has(p._id)).slice(0, 8);
   const search = (e) => { e.preventDefault(); recentSearches.add(q); navigate("/shop" + qs({ search: q.trim() })); };
-  const closeHint = () => { try { localStorage.setItem("pj_hint_seen", "1"); } catch { /* ignore */ } setHint(false); };
+
+  // the hero shows real products from the shops (never stock photos); with fewer than three pictures it is text only
+  const tiles = [...featured, ...fresh].filter((p, i, all) => imageOf(p.images) && all.findIndex((x) => x._id === p._id) === i).slice(0, 3);
+  const tileClass = ["col-span-4 row-span-2", "col-span-2", "col-span-2"];
+
+  const shopsSection = shops.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
+    <div className="mb-5 flex items-baseline justify-between">
+      <h2 className="font-display text-xl font-bold sm:text-2xl">Our shops</h2>
+      <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">All shops <ArrowRight size={15}/></Link>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shops.map((s) => {
+      const closed = s.isOpen === false;
+      return <Link key={s._id} to={`/shop?shop=${s._id}`} className="group flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-brand-600">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold group-hover:text-brand-700">{s.name}</h3>
+          {s.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/>{s.location}</p>}
+          <p className={cx("mt-1 inline-flex items-center gap-1.5 text-xs font-semibold", closed ? "text-red-700" : "text-emerald-700")}><span className={cx("h-1.5 w-1.5 rounded-full", closed ? "bg-red-500" : "bg-emerald-500")}/>{closed ? "Closed now" : "Open now"}</p>
+        </div>
+      </Link>;
+    })}</div>
+  </section>;
+
+  const row = (title, to, linkText, items, icon) => items.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
+    <div className="mb-5 flex items-baseline justify-between">
+      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold sm:text-2xl">{icon}{title}</h2>
+      <Link to={to} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">{linkText} <ArrowRight size={15}/></Link>
+    </div>
+    <ProductGrid products={items}/>
+  </section>;
 
   return <main>
     <section className="border-b border-slate-200">
-      <div className="mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-14 sm:pt-14">
-        {hint && <div className="mb-6 flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-          <Truck size={18} className="mt-0.5 shrink-0"/>
-          <p className="flex-1">We deliver in {meta.locations.join(" and ")}.{meta.cashOnDelivery ? " You can pay cash when your order arrives." : ""}</p>
-          <button onClick={closeHint} aria-label="Dismiss" className="-m-1 shrink-0 p-1"><X size={16}/></button>
-        </div>}
-        <h1 className="max-w-2xl font-display text-[2rem] font-bold leading-[1.1] sm:text-5xl">Buy from the shops in your town.</h1>
-        <p className="mt-3 max-w-xl text-base text-slate-600 sm:mt-4 sm:text-lg">Everyday things from local stores in {meta.locations.join(" and ")}, delivered to your door.</p>
-        <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a product" aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-10 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-12 lg:gap-12">
+        <div className={tiles.length === 3 ? "lg:col-span-6" : "lg:col-span-12"}>
+          <h1 className="max-w-xl font-display text-[2.4rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">Buy from the shops in your town.</h1>
+          <p className="mt-4 max-w-lg text-base text-slate-600 sm:text-lg">Everyday things from local stores, delivered to your door.</p>
+          <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a product" aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+            </div>
+            <button className="btn-primary h-12 px-5">Search</button>
+          </form>
+          <p className="mt-4 text-sm leading-6 text-slate-600" data-testid="delivering">
+            <Truck size={16} className="mr-1.5 inline text-brand-700" style={{ verticalAlign: "-3px" }}/>Delivering in{" "}
+            {meta.locations.map((l, i) => <React.Fragment key={l}>{i > 0 && (i === meta.locations.length - 1 ? " and " : ", ")}<Link to={`/shops?location=${encodeURIComponent(l)}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-brand-600">{l}</Link></React.Fragment>)}.
+            {meta.cashOnDelivery && " Pay cash when it arrives."}
+          </p>
+          <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+            {meta.categories.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700">{c}</Link>)}
           </div>
-          <button className="btn-primary h-12 px-5">Search</button>
-        </form>
-        <div className="no-scrollbar mt-5 -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-          {meta.categories.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-900">{c}</Link>)}
         </div>
+        {tiles.length === 3 && <div className="grid h-72 grid-cols-6 grid-rows-2 gap-2 sm:h-96 lg:col-span-6 lg:h-[30rem] lg:gap-3" data-testid="hero-tiles">
+          {tiles.map((p, i) => <Link key={p._id} to={productPath(p)} style={{ animationDelay: `${i * 90}ms` }} className={cx("rise group relative overflow-hidden rounded-xl bg-slate-200", tileClass[i])}>
+            <img src={sized(imageOf(p.images), "md")} alt={p.name} decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
+            <span className="absolute bottom-2 left-2 right-2 flex max-w-full items-baseline gap-2 rounded-md bg-white/95 px-2.5 py-1.5 text-slate-900 shadow-sm sm:bottom-3 sm:left-3 sm:right-auto">
+              <span className="price text-sm font-bold sm:text-base">{money(p.price)}</span>
+              <span className="truncate text-xs text-slate-600">{p.shop?.name || p.name}</span>
+            </span>
+          </Link>)}
+        </div>}
       </div>
     </section>
 
     <AdHero placement="home"/>
 
-    {featured.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-bold sm:text-2xl">Featured</h2>
-        <Link to="/shop" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">All products <ArrowRight size={15}/></Link>
-      </div>
-      <ProductGrid products={featured}/>
-    </section>}
-
-    {assured.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold sm:text-2xl"><ShieldCheck size={22} className="text-green-700"/> Assured picks</h2>
-        <Link to="/shop?assured=true" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">See all <ArrowRight size={15}/></Link>
-      </div>
-      <ProductGrid products={assured}/>
-    </section>}
-
-    {justAdded.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-bold sm:text-2xl">Just added</h2>
-        <Link to="/shop" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">Browse all <ArrowRight size={15}/></Link>
-      </div>
-      <ProductGrid products={justAdded}/>
-    </section>}
-
-    {shops.length > 0 && <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-bold sm:text-2xl">Our shops</h2>
-        <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">All shops <ArrowRight size={15}/></Link>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
-        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={22} strokeWidth={1.5}/></div>}</div>
-        <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.isOpen === false ? "Closed now" : "Open"}/></div>{s.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/>{s.location}</p>}</div>
-      </Link>)}</div>
-    </section>}
+    {row("Featured", "/shop", "All products", featured)}
+    {shopsSection}
+    {row("Assured picks", "/shop?assured=true", "See all", assured, <ShieldCheck size={22} className="text-green-700"/>)}
+    {row("Just added", "/shop", "Browse all", justAdded)}
 
     <RecentlyViewed className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14"/>
 
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-3">
+    <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+      <div className="grid gap-6 sm:grid-cols-3 sm:gap-8">
         {[
           [Store, "Local shops", "Every product comes from a shop you can actually visit."],
           [Truck, "Delivered by partners nearby", "Track your order from the shop to your door."],
           [ShoppingBag, "Pay on delivery", "Pay in cash when it arrives, or online where the shop allows it."],
-        ].map(([Icon, title, body]) => <div key={title} className="bg-paper p-5 sm:p-6">
-          <Icon size={20} className="text-brand-700" strokeWidth={1.75}/>
-          <h3 className="mt-3 font-semibold">{title}</h3>
-          <p className="mt-1 text-sm text-slate-600">{body}</p>
+        ].map(([Icon, title, body]) => <div key={title} className="border-t-2 border-brand-600 pt-4">
+          <h3 className="flex items-center gap-2 font-semibold"><Icon size={18} className="text-brand-700" strokeWidth={1.75}/>{title}</h3>
+          <p className="mt-1.5 text-sm text-slate-600">{body}</p>
         </div>)}
-      </div>
-      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <span className="text-slate-500">Delivering in</span>
-        {meta.locations.map((l) => <Link key={l} to={`/shops?location=${encodeURIComponent(l)}`} className="inline-flex items-center gap-1 font-semibold text-slate-900 hover:text-brand-700"><MapPin size={15}/>{l}</Link>)}
       </div>
     </section>
   </main>;
@@ -138,7 +150,7 @@ export function ProductCard({ p }) {
   const off = discountOf(p);
   const out = !(p.stock > 0);
   const meta = useMeta();
-  return <Link to={`/product/${p._id}`} className="group block">
+  return <Link to={productPath(p)} className="group block">
     <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-slate-200/60">
       {img
         ? <img src={sized(img, "md")} alt={p.name} loading="lazy" decoding="async" className={cx("h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]", out && "opacity-60")}/>
@@ -237,6 +249,14 @@ export function Shop({ tell }) {
   const [shopInfo, setShopInfo] = useState(null);
   const [sheet, setSheet] = useState(false);
   usePageTitle(shopInfo ? shopInfo.name : category || "Products");
+  // only a clean category page or one shop's page belongs in search; filters, sorting, searches and paging do not
+  const cleanListing = !search && !sp.get("search") && !sp.get("page") && !sp.get("sort") && !location && !minPrice && !maxPrice && !inStock && !assured && !(category && shop);
+  useSeo({
+    title: shopInfo ? shopInfo.name : category || "All products",
+    description: shopInfo ? (shopInfo.description || `${shopInfo.name}: shop online and get it delivered.`).slice(0, 160) : category ? `Buy ${category.toLowerCase()} from local shops, delivered to your door.` : "Browse everything sold by local shops, delivered to your door.",
+    canonical: shop && !category ? `/shop?shop=${shop}` : category && !shop ? `/shop?category=${encodeURIComponent(category)}` : "/shop",
+    noindex: !cleanListing,
+  });
 
   const setParams = useCallback((changes, keepPage = false) => {
     setSp((prev) => {
@@ -289,13 +309,13 @@ export function Shop({ tell }) {
   return <Page>
     <AdStrip placement="catalogue" shop={shop}/>
     {shopInfo ? <header className="mb-6 flex flex-wrap items-start gap-4 sm:mb-8">
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <img src={sized(shopInfo.logo, "sm")} alt="" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={26} strokeWidth={1.5}/></div>}</div>
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <img src={sized(shopInfo.logo, "sm")} alt={`${shopInfo.name} logo`} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={26} strokeWidth={1.5}/></div>}</div>
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{shopInfo.name}</h1>
         <p className="mt-1 text-sm text-slate-500">{shopInfo.location}{shopInfo.addressLine ? `, ${shopInfo.addressLine}` : ""}</p>
         {shopInfo.description && <p className="mt-2 max-w-2xl text-sm text-slate-600">{shopInfo.description}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <Pill tone={shopInfo.isOpen === false ? "red" : "green"}>{shopInfo.isOpen === false ? "Closed now" : "Open"}</Pill>
+          <Pill tone={shopInfo.isOpen === false ? "red" : "green"}>{shopInfo.hours?.text || (shopInfo.isOpen === false ? "Closed now" : "Open")}</Pill>
           {shopInfo.openingHours && <span className="inline-flex items-center gap-1 text-slate-600"><Clock size={14}/>{shopInfo.openingHours}</span>}
           {shopInfo.phone && <a href={`tel:${shopInfo.phone}`} className="btn-secondary px-3 py-1.5 text-xs"><Phone size={14}/> Call shop</a>}
         </div>
@@ -309,7 +329,7 @@ export function Shop({ tell }) {
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17}/>
             <input value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => { setRecents(recentSearches.list()); setFocused(true); }} onBlur={() => { setTimeout(() => setFocused(false), 150); if (search.trim()) commitSearch(search); }} onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); } }} placeholder="Search products" aria-label="Search products" enterKeyHint="search" className="input w-full pl-10"/>
             {focused && search.trim().length >= 2 && suggestions.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" role="listbox" aria-label="Suggestions">
-              {suggestions.map((x) => <Link key={x._id} to={`/product/${x._id}`} onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50" role="option"><span className="truncate">{x.name}</span><span className="shrink-0 text-xs text-slate-400">{x.category}</span></Link>)}
+              {suggestions.map((x) => <Link key={x._id} to={productPath(x)} onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50" role="option"><span className="truncate">{x.name}</span><span className="shrink-0 text-xs text-slate-400">{x.category}</span></Link>)}
             </div>}
             {focused && !search && recents.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
               <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500"><span>Recent searches</span><button onMouseDown={(e) => e.preventDefault()} onClick={() => { recentSearches.clear(); setRecents([]); }} className="font-medium hover:text-slate-900">Clear</button></div>
@@ -501,7 +521,8 @@ function Lightbox({ images, index, setIndex, close, alt }) {
 export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
   const brand = useBrand();
   const BUSINESS = useBusiness();
-  const { id } = useParams();
+  const { id: param } = useParams();
+  const id = productIdFromParam(param) || param; // /product/<slug>-<id> or an old /product/<id>
   const navigate = useNavigate();
   const meta = useMeta();
   const [p, setP] = useState(null);
@@ -516,6 +537,14 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
   const [more, setMore] = useState({ shop: [], similar: [] });
   const swipe = useRef(null);
   usePageTitle(p?.name);
+  const path = p && p._id === id ? productPath(p) : "";
+  useSeo(path ? {
+    title: p.name,
+    description: `${p.name} for ${money(p.price)}${p.stock > 0 ? ", in stock" : ", out of stock"}${p.shop?.name ? `, sold by ${p.shop.name}` : ""}. ${String(p.description || "").replace(/\s+/g, " ").slice(0, 110)}`.trim().slice(0, 160),
+    canonical: path, image: imageOf(p.images),
+    jsonLd: { "@context": "https://schema.org", "@type": "Product", name: p.name, description: String(p.description || "").slice(0, 5000), ...(p.images?.length ? { image: p.images.slice(0, 6) } : {}), ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}), ...(p.sku ? { sku: p.sku } : {}), ...(p.ratings?.count > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(p.ratings.average.toFixed(1)), reviewCount: p.ratings.count } } : {}), offers: { "@type": "Offer", url: `${window.location.origin}${path}`, priceCurrency: "INR", price: Number(p.price), availability: p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock" } },
+  } : {});
+  useEffect(() => { if (path && `/product/${param}` !== path) navigate(path, { replace: true }); }, [path, param, navigate]);
 
   const loadProduct = useCallback(() => { setFailed(false); return api(`/api/products/${id}`).then((r) => setP(r.data)).catch((e) => { setFailed(true); tell(e.message, "error"); }).finally(() => setLoading(false)); }, [id, tell]);
   useEffect(() => { setLoading(true); setShot(0); setQty(1); setSize(""); setAdded(false); loadProduct(); }, [loadProduct]);
@@ -582,11 +611,11 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => { if (swipe.current == null || imgs.length < 2) return; const dx = e.changedTouches[0].clientX - swipe.current; if (Math.abs(dx) > 50) stepShot(dx < 0 ? 1 : -1); swipe.current = null; }}>
           {imgs[shot]
-            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><img src={imgs[shot]} className="h-full w-full object-cover" alt={p.name}/></button>
+            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><img src={imgs[shot]} fetchpriority="high" decoding="async" className="h-full w-full object-cover" alt={p.name}/></button>
             : <div className="grid h-full place-items-center text-slate-400"><Package size={48} strokeWidth={1.25}/></div>}
           {imgs.length > 1 && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">{shot + 1} / {imgs.length}</span>}
         </div>
-        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><img src={sized(src, "sm")} alt="" className="h-full w-full object-cover"/></button>)}</div>}
+        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><img src={sized(src, "sm")} alt={`${p.name}, photo ${i + 1}`} className="h-full w-full object-cover"/></button>)}</div>}
       </div>
 
       <div>
@@ -667,7 +696,7 @@ function GuestCartView() {
       <FreeDeliveryBar subtotal={total}/>
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {items.map((it) => <li key={`${it.id}-${it.size}`} className="flex gap-3 py-4 sm:gap-4">
-          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img src={sized(it.image, "sm")} className="h-full w-full object-cover" alt=""/>}</Link>
+          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img loading="lazy" decoding="async" src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{it.name}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p></div><p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p></div>
             <div className="mt-auto flex items-center justify-between pt-3">
@@ -693,7 +722,7 @@ function CartLine({ it, update, remove }) {
   const stock = Number(p.stock);
   const gone = p.isActive === false || stock === 0;
   return <li className="flex gap-3 py-4 sm:gap-4">
-                      <Link to={p._id ? `/product/${p._id}` : "#"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt=""/>}</Link>
+                      <Link to={p._id ? `/product/${p._id}` : "#"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt={p.name || ""}/>}</Link>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{p.name || "Product"}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p>
@@ -761,7 +790,7 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
                 {groups.map((g) => <section key={g.key} className="mb-6">
                   <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
                     <h3 className="font-semibold">{g.shop?.name || BUSINESS.name}{g.shop?.location && <span className="ml-2 text-xs font-normal text-slate-500">{g.shop.location}</span>}</h3>
-                    {g.shop && g.shop.isOpen === false && <span className="text-xs font-semibold text-red-700">Closed right now</span>}
+                    {g.shop && g.shop.isOpen === false && <span className="text-xs font-semibold text-red-700">{g.shop.hours?.text || "Closed right now"}</span>}
                   </div>
                   <ul className="divide-y divide-slate-200 border-y border-slate-200">{g.items.map((it, i) => <CartLine key={`${it.product?._id || i}-${it.size}`} it={it} update={update} remove={remove}/>)}</ul>
                 </section>)}
@@ -771,7 +800,8 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
                 <CouponBox quote={quote} onChange={load}/>
                 <dl className="mt-4 space-y-2 text-sm">
                   <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="price font-medium">{money(quote ? quote.summary.subtotal : cart.totalAmount)}</dd></div>
-                  <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added when you order</span>}</dd></div>
+                  <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-400">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added when you order</span>}</dd></div>
+                  {quote?.coupon && quote.summary.shippingDiscount > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="font-medium">Free delivery</dd></div>}
                   {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
           {quote?.loyalty?.applied > 0 && <div className="flex justify-between text-green-700"><dt>Points used</dt><dd className="price font-medium">−{money(quote.loyalty.applied)}</dd></div>}
                   {quote?.summary.tax > 0 && <div className="flex justify-between"><dt className="text-slate-600">GST</dt><dd className="price font-medium">{money(quote.summary.tax)}</dd></div>}
@@ -792,18 +822,13 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
 const blankAddress = { fullName: "", phone: "", street: "", city: "", state: "", zipCode: "", country: "India", location: "", landmark: "", latitude: "", longitude: "" };
 const ADDRESS_FIELDS = ["fullName", "phone", "street", "city", "state", "zipCode", "country", "location", "landmark"];
 
-/** "+91 98765 43210", "098765 43210" and "9876543210" all become 9876543210. */
-export const normalizePhone = (v) => {
-  let d = String(v || "").replace(/\D/g, "");
-  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
-  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
-  return d;
-};
+/** "+91 98765 43210", "098765 43210" and "9876543210" all become +919876543210; anything that is not a valid number becomes "". */
+export const normalizePhone = (v) => parsePhone(v).e164 || "";
 
 export function validateAddress(f) {
   const e = {};
   if (!f.fullName.trim()) e.fullName = "Enter the name of the person receiving the order";
-  if (!/^[6-9]\d{9}$/.test(normalizePhone(f.phone))) e.phone = "Enter a 10-digit mobile number";
+  if (!parsePhone(f.phone).valid) e.phone = "Enter a valid mobile number for the chosen country code";
   if (f.street.trim().length < 5) e.street = "Enter the full street address";
   if (!f.location) e.location = "Choose your delivery area";
   if (!f.city.trim()) e.city = "Enter the city or town";
@@ -813,35 +838,14 @@ export function validateAddress(f) {
   return e;
 }
 
-/** Optional map pin: the phone's own location, so the delivery partner can open the exact spot in Maps. */
-function PinField({ form, setForm }) {
-  const [state, setState] = useState("");
-  const locate = () => {
-    if (!navigator.geolocation) { setState("This phone can't share its location."); return; }
-    setState("Finding you...");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { setForm({ ...form, latitude: Number(pos.coords.latitude.toFixed(6)), longitude: Number(pos.coords.longitude.toFixed(6)) }); setState(""); },
-      (err) => setState(err.code === 1 ? "Location permission is off. You can still order without a pin." : "Could not get your location. You can still order without a pin."),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
-  };
-  return <div className="sm:col-span-2 rounded-lg bg-slate-50 p-3 text-sm">
-    <p className="font-medium">Map pin <span className="font-normal text-slate-500">(optional, helps the delivery partner find you)</span></p>
-    {hasPin(form)
-      ? <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="text-green-700">Pin saved</span><a className="underline" href={mapsLink(form)} target="_blank" rel="noreferrer">Check in Maps</a><button type="button" className="underline" onClick={() => setForm({ ...form, latitude: "", longitude: "" })}>Remove pin</button></p>
-      : <button type="button" onClick={locate} className="btn-secondary mt-2 px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>}
-    {state && <p className="mt-1 text-xs text-slate-600" role="status">{state}</p>}
-  </div>;
-}
-
-export function AddressFields({ form, setForm, locations, errors = {} }) {
+export function AddressFields({ form, setForm, locations, errors = {}, token }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const bad = (k) => ({ "aria-invalid": errors[k] ? "true" : undefined, "aria-describedby": errors[k] ? `err-${k}` : undefined });
   const Err = ({ k }) => (errors[k] ? <p id={`err-${k}`} className="mt-1 text-xs font-medium text-red-700">{errors[k]}</p> : null);
   const cls = (k) => cx("input mt-1 w-full", errors[k] && "border-red-500");
   return <div className="grid gap-4 sm:grid-cols-2">
     <div><label className="label" htmlFor="a-name">Recipient name</label><input id="a-name" className={cls("fullName")} autoComplete="name" value={form.fullName} onChange={set("fullName")} {...bad("fullName")}/><Err k="fullName"/></div>
-    <div><label className="label" htmlFor="a-phone">Mobile number</label><input id="a-phone" className={cls("phone")} inputMode="tel" autoComplete="tel" placeholder="10-digit number" value={form.phone} onChange={set("phone")} {...bad("phone")}/><Err k="phone"/></div>
+    <div><label className="label" htmlFor="a-phone">Mobile number</label><PhoneField id="a-phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} invalid={!!errors.phone} describedBy={errors.phone ? "err-phone" : undefined}/><Err k="phone"/></div>
     <div className="sm:col-span-2"><label className="label" htmlFor="a-street">Street address</label><input id="a-street" className={cls("street")} autoComplete="street-address" value={form.street} onChange={set("street")} {...bad("street")}/><Err k="street"/></div>
     <div><label className="label" htmlFor="a-area">Delivery area</label><select id="a-area" className={cls("location")} value={form.location} onChange={set("location")} {...bad("location")}><option value="">Select area</option>{locations.map((l) => <option key={l}>{l}</option>)}</select><Err k="location"/></div>
     <div><label className="label" htmlFor="a-landmark">Landmark (optional)</label><input id="a-landmark" className="input mt-1 w-full" value={form.landmark} onChange={set("landmark")}/></div>
@@ -849,7 +853,7 @@ export function AddressFields({ form, setForm, locations, errors = {} }) {
     <div><label className="label" htmlFor="a-state">State</label><input id="a-state" className={cls("state")} value={form.state} onChange={set("state")} {...bad("state")}/><Err k="state"/></div>
     <div><label className="label" htmlFor="a-pin">PIN code</label><input id="a-pin" className={cls("zipCode")} inputMode="numeric" autoComplete="postal-code" maxLength={6} value={form.zipCode} onChange={(e) => setForm({ ...form, zipCode: e.target.value.replace(/\D/g, "") })} {...bad("zipCode")}/><Err k="zipCode"/></div>
     <div><label className="label" htmlFor="a-country">Country</label><input id="a-country" className={cls("country")} value={form.country} onChange={set("country")} {...bad("country")}/><Err k="country"/></div>
-    <PinField form={form} setForm={setForm}/>
+    <PinPicker form={form} setForm={setForm} locations={locations} token={token}/>
   </div>;
 }
 
@@ -885,7 +889,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
       setQuote(q?.data || null);
       const list = Array.isArray(a.data) ? a.data : [];
       setAddresses(list);
-      setAddressId((list.find((x) => x.isDefault) || list[0])?._id || "");
+      setAddressId((prev) => (prev && list.some((x) => x._id === prev) ? prev : (list.find((x) => x.isDefault) || list[0])?._id || ""));
     } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); }
   }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
@@ -916,6 +920,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (addressId && addresses.find((x) => x._id === addressId)?.phoneMissing) { tell("Add a mobile number to this address first.", "error"); return; }
     if (!addressId) {
       const found = validateAddress(form);
       setErrors(found);
@@ -982,11 +987,11 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
           <div className="mt-3 space-y-2">
             {addresses.map((a) => <label key={a._id} className={choice(addressId === a._id)}>
               <input type="radio" name="addr" checked={addressId === a._id} onChange={() => setAddressId(a._id)} className="mt-1"/>
-              <div className="min-w-0 text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && <span className="font-normal text-slate-500">· {a.phone}</span>} {a.isDefault && <Pill tone="blue">default</Pill>}</p><p className="mt-0.5 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
+              <div className="min-w-0 text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && <span className="font-normal text-slate-500">· {a.phone}</span>} {a.isDefault && <Pill tone="blue">default</Pill>}</p><p className="mt-0.5 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}{a.phoneMissing && <p className="mt-1 text-xs font-semibold text-amber-700">Mobile number missing</p>}{a.phoneMissing && addressId === a._id && <FixPhone address={a} token={token} tell={tell} onSaved={load}/>}</div>
             </label>)}
             <label className={choice(addressId === "")}><input type="radio" name="addr" checked={addressId === ""} onChange={() => setAddressId("")} className="mt-1"/><span className="text-sm font-semibold">Use a new address</span></label>
           </div>
-          {addressId === "" && <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors}/><label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)}/> Save this address to my account</label></div>}
+          {addressId === "" && <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors} token={token}/><label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)}/> Save this address to my account</label></div>}
         </section>
 
         <section>
@@ -1013,8 +1018,9 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
         <PointsBox loyalty={quote?.loyalty} onChange={reloadQuote}/>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="price font-medium">{money(quote ? quote.summary.subtotal : cart.totalAmount)}</dd></div>
-          <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added on your order slip</span>}</dd></div>
-          {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
+          <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-400">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added on your order slip</span>}</dd></div>
+          {quote?.coupon && quote.summary.shippingDiscount > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="font-medium">Free delivery</dd></div>}
+                  {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
           {quote?.loyalty?.applied > 0 && <div className="flex justify-between text-green-700"><dt>Points used</dt><dd className="price font-medium">−{money(quote.loyalty.applied)}</dd></div>}
           {quote?.summary.tax > 0 && <div className="flex justify-between"><dt className="text-slate-600">GST</dt><dd className="price font-medium">{money(quote.summary.tax)}</dd></div>}
           <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold"><dt>{payment === "cod" ? "Pay in cash" : "Total"}</dt><dd className="price">{money(total)}</dd></div>
@@ -1058,29 +1064,13 @@ function PointsBox({ loyalty: l, onChange }) {
 
 /* ------------------------------------------------------------ Order slip */
 /** Printable slip. Kept off-screen and revealed only when printing. Never says "tax invoice" unless a GSTIN is set in config. */
-function Slip({ orders, method }) {
+function Slip({ orders }) {
   const BUSINESS = useBusiness();
   const meta = useMeta();
   const gst = !!(meta.gstRegistered ?? BUSINESS.gstRegistered);
   const gstin = meta.gstin || BUSINESS.gstin;
-  const date = (d) => new Date(d || Date.now()).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
-  return <div id="slip" className="slip-offscreen p-6 text-sm text-black">
-    <div className="flex items-start justify-between border-b border-black pb-3"><div><p className="text-lg font-bold">{BUSINESS.name}</p><p className="text-xs">{BUSINESS.domain}</p>{gst && gstin && <p className="text-xs">GSTIN: {gstin}</p>}</div><p className="text-right text-xs font-bold uppercase">{orders.some((o) => o.invoiceNumber) ? "Invoice" : gst ? "Order slip" : "Order slip (not a tax invoice)"}</p></div>
-    {orders.map((o) => {
-      const a = o.shippingAddress || {};
-      const sub = o.subtotal ?? (o.items || []).reduce((s, it) => s + it.price * it.quantity, 0);
-      return <section key={o._id || o.orderNumber} className="mt-4 break-inside-avoid border-b border-dashed border-black pb-4">
-        {o.invoiceNumber && <div className="flex justify-between"><b>Invoice No. {o.invoiceNumber}</b><span>{date(o.invoiceDate || o.deliveredAt)}</span></div>}
-        <div className="flex justify-between"><b>Order {o.orderNumber}</b><span>{date(o.createdAt)}</span></div>
-        {shopName(o) && <p>Sold by: {shopName(o)}{o.shop?.addressLine ? `, ${o.shop.addressLine}` : ""}</p>}
-        {(a.fullName || a.street) && <p>Deliver to: {[a.fullName, a.phone, a.street, a.location, a.city, a.state, a.zipCode].filter(Boolean).join(", ")}</p>}
-        <table className="keep-table mt-2 w-full text-left"><thead><tr><th className="py-1">Item</th><th>Qty</th><th className="text-right">Amount</th></tr></thead><tbody>{(o.items || []).map((it, i) => <tr key={i}><td className="py-0.5">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""}</td><td>{it.quantity}</td><td className="text-right">{money(it.price * it.quantity)}</td></tr>)}</tbody></table>
-        <div className="mt-2 ml-auto w-56 space-y-0.5"><p className="flex justify-between"><span>Subtotal</span><span>{money(sub)}</span></p><p className="flex justify-between"><span>Delivery</span><span>{money(o.shippingCost || 0)}</span></p>{o.tax > 0 && <p className="flex justify-between"><span>Tax</span><span>{money(o.tax)}</span></p>}<p className="flex justify-between border-t border-black pt-1 font-bold"><span>Total</span><span>{money(o.totalAmount)}</span></p></div>
-        <p className="mt-2 text-xs">{(o.paymentMethod || method) === "cod" ? `Pay ${money(o.totalAmount)} in cash on delivery.` : `Payment: ${o.paymentStatus || "pending"}`}</p>
-      </section>;
-    })}
-    {orders.some((o) => o.invoiceNumber) && !gst && <p className="mt-3 text-xs">GST is not charged on this invoice (seller not registered under GST).</p>}
-    <p className="mt-4 text-xs">Questions? {BUSINESS.phone || "Use the Help page"}{BUSINESS.email ? ` · ${BUSINESS.email}` : ""} · {BUSINESS.domain}/legal/contact</p>
+  return <div id="slip" className="slip-offscreen">
+    {orders.map((o) => <div key={o._id || o.orderNumber} className="inv-page"><InvoiceDocument order={o} business={BUSINESS} gst={gst} gstin={gstin}/></div>)}
   </div>;
 }
 
@@ -1148,31 +1138,13 @@ function RefundLine({ refund: r }) {
   return <p className="mt-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900" data-testid="refund-line">{text}</p>;
 }
 
-function Tracking({ orderId, token, shop }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  useEffect(() => { token().then((t) => api(`/api/orders/${orderId}/tracking`, { token: t })).then((r) => setData(r.data)).catch((e) => setError(e.message)); }, [orderId, token]);
-  if (error) return <p className="mt-3 text-xs text-red-700">{error}</p>;
-  if (!data) return <p className="mt-3 text-xs text-slate-500">Loading tracking...</p>;
-  const d = data.delivery;
-  return <div className="mt-4 rounded-lg bg-slate-100 p-4 text-sm">
-    {!d ? <p className="text-xs text-slate-600">A delivery partner has not been assigned yet.</p> : <>
-      <p className="font-semibold capitalize">Delivery: {prettify(d.status)}</p>
-      {d.driver && <p className="mt-1 break-words text-slate-600">{d.driver.fullName}{d.driver.vehicleNumber ? ` · ${d.driver.vehicleNumber}` : ""}</p>}
-      <ol className="mt-3 space-y-2 border-l-2 border-slate-300 pl-3">{(d.timeline || []).map((t, i) => <li key={i} className="text-xs text-slate-600"><span className="font-semibold capitalize text-slate-900">{prettify(t.status)}</span> · {new Date(t.at).toLocaleString()}</li>)}</ol></>}
-    <div className="mt-3 flex flex-wrap gap-2">
-      {d?.driver?.phone && <a href={`tel:${d.driver.phone}`} className="btn-secondary px-3 py-1.5 text-xs"><Phone size={14}/> Call delivery partner</a>}
-      {shop?.phone && <a href={`tel:${shop.phone}`} className="btn-secondary px-3 py-1.5 text-xs"><Phone size={14}/> Call shop</a>}
-    </div>
-  </div>;
-}
-
 const TABS = [["all", "All"], ["active", "Active"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]];
 const inTab = (o, tab) => tab === "all" || (tab === "active" ? !["delivered", "cancelled"].includes(o.orderStatus) : o.orderStatus === tab);
 
 export function Orders({ token, signedIn, refreshCartCount, tell }) {
   usePageTitle("Orders");
   const meta = useMeta();
+  const BUSINESS = useBusiness();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [orders, setOrders] = useState([]);
@@ -1182,6 +1154,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
   const [busyId, setBusyId] = useState("");
   const [tab, setTab] = useState("all");
   const [printing, setPrinting] = useState(null);
+  const [viewing, setViewing] = useState(null); // the invoice open in the preview
   const [repeatKey, setRepeatKey] = useState(0); // bumped when a new repeat order is saved
   const load = useCallback(async () => { if (!signedIn) { setLoading(false); return; } setFailed(false); try { const r = await api("/api/orders", { token: await token() }); setOrders(r.data || []); } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); } }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
@@ -1199,7 +1172,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
   };
   const invoice = async (o) => {
     setBusyId(o._id);
-    try { const r = await api(`/api/orders/${o._id}/invoice`, { token: await token(), method: "POST" }); setPrinting(r.data); load(); } // the server gives it its number the first time
+    try { const r = await api(`/api/orders/${o._id}/invoice`, { token: await token(), method: "POST" }); setViewing(r.data); load(); } // the server gives it its number the first time
     catch (e) { tell(e.message, "error"); } finally { setBusyId(""); }
   };
   const payNow = async (o) => {
@@ -1240,13 +1213,13 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
       return <article key={o._id} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{o.orderNumber || o._id}</p><p className="mt-0.5 text-xs text-slate-500">{new Date(o.createdAt).toLocaleDateString()}{shopName(o) ? ` · ${shopName(o)}` : ""}</p></div>
-          <div className="flex flex-wrap gap-1.5"><Pill tone={payTone(o.paymentStatus)}>{o.paymentMethod === "cod" ? "COD · " : ""}{o.paymentStatus}</Pill><Pill tone={orderTone(o.orderStatus)}>{statusLabel(meta, o.orderStatus)}</Pill></div>
+          <div className="flex flex-wrap gap-1.5"><Pill tone={payTone(o.paymentStatus)}>{o.paymentMethod === "cod" ? "COD · " : ""}{o.paymentStatus}</Pill><Pill tone={orderTone(o.orderStatus)}>{o.stage?.label || statusLabel(meta, o.orderStatus)}</Pill></div>
         </div>
         <OrderTrack status={o.orderStatus}/>
         <RefundLine refund={o.refund}/>
         {o.orderStatus === "cancelled" && (o.cancelledBy || o.cancelReason) && <p className="mt-2 text-xs text-slate-600">Cancelled by {o.cancelledBy === "customer" ? "you" : o.cancelledBy === "shop" ? (shopName(o) || "the shop") : "our team"}{cancelLabel(meta, o) ? <>: <b>{cancelLabel(meta, o)}</b></> : ""}{o.cancelNote ? ` (${o.cancelNote})` : ""}.</p>}
         <ul className="mt-4 space-y-3 border-t border-slate-100 pt-4">{(o.items || []).map((it, i) => <li key={i} className="flex items-center gap-3 text-sm">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt=""/>}</div>
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt={it.name || it.product?.name || ""}/>}</div>
           <span className="min-w-0 flex-1 text-slate-700">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""} <span className="text-slate-400">× {it.quantity}</span></span>
           <span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span>
         </li>)}</ul>
@@ -1262,12 +1235,13 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
           {o.orderStatus === "delivered" && <RepeatButton order={o} token={token} tell={tell} onSaved={() => setRepeatKey((k) => k + 1)}/>}
           {o.orderStatus === "delivered"
             ? <button disabled={busyId === o._id} onClick={() => invoice(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Invoice</button>
-            : <button onClick={() => setPrinting(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Order slip</button>}
+            : <button onClick={() => setViewing(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Order slip</button>}
         </div>
-        {tracking === o._id && <Tracking orderId={o._id} token={token} shop={o.shop && typeof o.shop === "object" ? o.shop : null}/>}
+        {tracking === o._id && <TrackingPanel orderId={o._id} token={token} shop={o.shop && typeof o.shop === "object" ? o.shop : null}/>}
       </article>;
     }) : <Empty title={orders.length ? "No orders here" : "No orders yet"} detail={orders.length ? "Try another tab." : "Your orders will appear here after checkout."} action={!orders.length && <Link to="/shop" className="btn-primary">Browse products</Link>}/>}</div>
-    {printing && <Slip orders={[printing]} method={printing.paymentMethod}/>}
+    {viewing && <InvoiceModal order={viewing} business={BUSINESS} gst={!!(meta.gstRegistered ?? BUSINESS.gstRegistered)} gstin={meta.gstin || BUSINESS.gstin} close={() => setViewing(null)} onPrint={() => setPrinting(viewing)} tell={tell}/>}
+    {printing && <Slip orders={[printing]}/>}
     {cancelling && <ReasonSheet message={`${cancelling.orderNumber || "This order"} will be cancelled. You can order again any time.`} reasons={meta.cancelReasons?.customer || []} onConfirm={doCancel} onClose={() => setCancelling(null)}/>}
   </Page>;
 }
@@ -1329,12 +1303,12 @@ export function Account({ token, signedIn, user, role, tell }) {
     <section className="mt-10">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Delivery addresses</h2>{!editing && <button onClick={startNew} className="btn-primary px-4 py-2"><Plus size={16}/> Add</button>}</div>
       {!editing && <div className="mt-4 space-y-3">{addresses.length ? addresses.map((a) => <div key={a._id} className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && <span className="font-normal text-slate-500">· {a.phone}</span>}</p><div className="mt-1 flex gap-1.5"><Pill tone="gray">{a.type}</Pill>{a.isDefault && <Pill tone="blue">default</Pill>}</div><p className="mt-2 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
+        <div className="text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && !a.phoneMissing && <span className="font-normal text-slate-500">· {a.phone}</span>}</p><div className="mt-1 flex gap-1.5"><Pill tone="gray">{a.type}</Pill>{a.isDefault && <Pill tone="blue">default</Pill>}{a.phoneMissing && <Pill tone="amber">no mobile number</Pill>}</div>{a.phoneMissing && <FixPhone address={a} token={token} tell={tell} onSaved={load}/>}<p className="mt-2 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{!a.isDefault && <button onClick={() => makeDefault(a)} className="btn-secondary px-3 py-1.5 text-xs">Make default</button>}<button onClick={() => startEdit(a)} className="btn-secondary px-3 py-1.5 text-xs"><Edit3 size={14}/> Edit</button><a href={mapsLink(a)} target="_blank" rel="noreferrer" className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Map</a><button onClick={() => remove(a)} className="btn-secondary px-3 py-1.5 text-xs text-red-700"><Trash2 size={14}/> Delete</button></div>
       </div>) : <p className="text-sm text-slate-500">No saved addresses yet.</p>}</div>}
       {editing && <form onSubmit={submit} noValidate className="mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="mb-4"><label className="label" htmlFor="a-type">Address type</label><select id="a-type" className="input mt-1 w-full sm:w-48" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}><option>Home</option><option>Work</option><option>Other</option></select></div>
-        <AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors}/>
+        <AddressFields form={form} setForm={setForm} locations={meta.locations} errors={errors} token={token}/>
         <label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!form.isDefault} onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}/> Make this my default address</label>
         <div className="mt-5 flex gap-3"><button disabled={loading} className="btn-primary flex-1 sm:flex-none">{loading ? "Saving..." : "Save address"}</button><button type="button" onClick={() => setEditing(null)} className="btn-secondary flex-1 sm:flex-none">Cancel</button></div>
       </form>}
@@ -1399,8 +1373,8 @@ export function Shops({ tell }) {
       {loading ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24"/>)}</div>
         : failed ? <ErrorState title="Could not load shops" onRetry={() => setRetry((n) => n + 1)}/>
           : shops.length ? <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
-            <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.isOpen === false ? "Closed now" : "Open"}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
+            <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.hours?.text || (s.isOpen === false ? "Closed now" : "Open")}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
           </Link>)}</div> : <Empty title="No shops found" detail="Try another area or search."/>}
     </div>
   </Page>;
