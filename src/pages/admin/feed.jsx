@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { Empty, Loading } from "../../ui";
 import { SectionHead, Stat, Table } from "./common";
 import { normalizeFeed } from "../../feed.core";
+import { IndexNowCard } from "./indexnow";
 
 const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
@@ -36,6 +37,8 @@ export function FeedAdmin({ token, tell }) {
       <p className="mt-3 text-xs text-slate-500">{d.keyRequired ? "Protected by FEED_KEY: only requests with the key can read the feed." : "Open to anyone with the address. Set FEED_KEY on the server to require a key."} {d.shippingIncluded ? "Shipping charge is included." : "Shipping is not included; set it in Merchant Center (or set FEED_SHIPPING=true)."}</p>
       {d.truncated && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">The catalogue is larger than the feed limit, so the newest products only are listed.</p>}
     </div>
+
+    <IndexNowCard token={token} tell={tell}/>
 
     <h3 className="mb-2 mt-8 font-display text-base font-bold">Products Google may flag</h3>
     {d.problems.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Every active product is complete. Nothing to fix.</p>
