@@ -202,7 +202,7 @@ export default function JobMap({ job }) {
       {away != null && <p className="text-xs text-slate-500">{km(away)} from the {targetName} in a straight line.</p>}
       {routeErr && <p className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{routeErr}<button type="button" onClick={() => setRouteTry((n) => n + 1)} className="inline-flex items-center gap-1 font-bold underline"><RefreshCw size={12}/> Try again</button></p>}
       {gps && <p className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-700">{gps}<button type="button" onClick={() => setGpsTry((n) => n + 1)} className="inline-flex items-center gap-1 font-bold underline"><RefreshCw size={12}/> Try again</button></p>}
-      {status && <p className="text-xs text-slate-400">{status}</p>}
+      {status && <p className="text-xs text-slate-500">{status}</p>}
       {drop && !exactDrop && !status && <p className="text-xs text-slate-500">The customer did not share a map pin, so this spot comes from the address. Check it before you go.</p>}
       {missing.length > 0 && !status && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Couldn't find the {missing.join(" and ")} address on the map. Tap a button below, then tap the map to drop the pin yourself.</p>}
       <div className="flex flex-wrap gap-2 text-xs">

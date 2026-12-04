@@ -18,7 +18,7 @@ export function Modal({ title, subtitle, close, children, wide }) {
 }
 
 export function Field({ label, hint, children, className = "" }) {
-  return <div className={className}><label className="label">{label}</label><div className="mt-1">{children}</div>{hint && <p className="mt-1 text-[11px] text-slate-400">{hint}</p>}</div>;
+  return <div className={className}><label className="label">{label}</label><div className="mt-1">{children}</div>{hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}</div>;
 }
 
 export function Seg({ options, value, onChange }) {
@@ -30,7 +30,7 @@ export function SectionHead({ title, detail, children }) {
 }
 
 export function SearchBox({ value, onChange, placeholder = "Search..." }) {
-  return <div className="relative"><Search className="absolute left-3 top-3 text-slate-400" size={16} aria-hidden="true"/><input className="input pl-9" type="search" aria-label={placeholder.replace(/\.+$/, "")} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)}/></div>;
+  return <div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16} aria-hidden="true"/><input className="input pl-9" type="search" aria-label={placeholder.replace(/\.+$/, "")} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)}/></div>;
 }
 
 /** Debounced search value: returns [text, setText, debounced]. */
@@ -43,7 +43,7 @@ export function useSearch(onSettle) {
 
 export const Table = ({ head, children, min = 760 }) => <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full text-left text-sm" style={{ minWidth: min }}><thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr>{head.map((h, i) => <th key={i} className={cx("px-5 py-4", h === "Actions" && "text-right")}>{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{children}</tbody></table></div></div>;
 
-export const Stat = ({ label, value, tone, hint }) => <div className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-xs font-semibold text-slate-500">{label}</p><p className={cx("mt-2 font-display text-2xl font-extrabold", tone === "red" && "text-red-600", tone === "green" && "text-emerald-600", tone === "amber" && "text-amber-600")}>{value}</p>{hint && <p className="mt-1 text-[11px] text-slate-400">{hint}</p>}</div>;
+export const Stat = ({ label, value, tone, hint }) => <div className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-xs font-semibold text-slate-500">{label}</p><p className={cx("mt-2 font-display text-2xl font-extrabold", tone === "red" && "text-red-600", tone === "green" && "text-emerald-600", tone === "amber" && "text-amber-600")}>{value}</p>{hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}</div>;
 
 export const PayoutFields = ({ f, set }) => <div className="grid gap-4 sm:grid-cols-2">
   <Field label="Payout method"><select className="input w-full" value={f.method || ""} onChange={set("method")}><option value="">Not set</option><option value="upi">UPI</option><option value="bank">Bank transfer</option></select></Field>

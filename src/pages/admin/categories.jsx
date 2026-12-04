@@ -50,13 +50,13 @@ export function CategoriesAdmin({ token, tell }) {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><ul className="divide-y divide-slate-100">
         {rows.map((c, i) => <li key={c._id} className={cx("flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5", !c.isActive && "bg-slate-50")}>
           <div className="flex flex-col">
-            <button disabled={busy || i === 0} onClick={() => move(i, -1)} className="rounded p-0.5 text-slate-400 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} up`}><ArrowUp size={15}/></button>
-            <button disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)} className="rounded p-0.5 text-slate-400 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} down`}><ArrowDown size={15}/></button>
+            <button disabled={busy || i === 0} onClick={() => move(i, -1)} className="rounded p-0.5 text-slate-500 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} up`}><ArrowUp size={15}/></button>
+            <button disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)} className="rounded p-0.5 text-slate-500 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} down`}><ArrowDown size={15}/></button>
           </div>
-          <div className="min-w-0 flex-1"><p className={cx("truncate font-bold", !c.isActive && "text-slate-400 line-through")}>{c.name}</p>
+          <div className="min-w-0 flex-1"><p className={cx("truncate font-bold", !c.isActive && "text-slate-500 line-through")}>{c.name}</p>
             <p className="text-xs text-slate-500">{c.products} product{c.products === 1 ? "" : "s"} · {c.shops} shop{c.shops === 1 ? "" : "s"}</p></div>
           {!c.isActive && <Pill tone="gray">Hidden</Pill>}
-          {c.locked ? <span className="text-[11px] font-semibold text-slate-400">Always available</span> : <div className="flex items-center gap-1">
+          {c.locked ? <span className="text-[11px] font-semibold text-slate-500">Always available</span> : <div className="flex items-center gap-1">
             <button disabled={busy} onClick={() => setEditing({ id: c._id, name: c.name })} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Rename"><Edit3 size={15}/></button>
             <button disabled={busy} onClick={() => toggle(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title={c.isActive ? "Hide" : "Show"}>{c.isActive ? <EyeOff size={15}/> : <Eye size={15}/>}</button>
             <button disabled={busy} onClick={() => setRemoving(c)} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50" title="Delete"><Trash2 size={15}/></button>

@@ -30,7 +30,7 @@ export function ProductGridSkeleton({ n = 8 }) {
 
 export function Empty({ title, detail, action }) {
   return <div className="rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center sm:py-14">
-    <Package className="mx-auto text-slate-400" size={28} strokeWidth={1.5}/>
+    <Package className="mx-auto text-slate-500" size={28} strokeWidth={1.5}/>
     <h3 className="mt-3 font-semibold text-slate-900">{title}</h3>
     {detail && <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">{detail}</p>}
     {action && <div className="mt-5">{action}</div>}
@@ -168,7 +168,7 @@ export function Steps({ current = 0, labels = ["Cart", "Checkout", "Done"] }) {
   return <ol className="mb-6 flex items-center gap-2 text-xs font-medium sm:text-sm" aria-label="Progress">
     {labels.map((label, i) => <li key={label} className="flex items-center gap-2" aria-current={i === current ? "step" : undefined}>
       <span className={cx("grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold", i < current ? "bg-brand-600 text-white" : i === current ? "bg-ink text-white" : "bg-slate-200 text-slate-500")}>{i < current ? <Check size={13}/> : i + 1}</span>
-      <span className={i <= current ? "text-slate-900" : "text-slate-400"}>{label}</span>
+      <span className={i <= current ? "text-slate-900" : "text-slate-500"}>{label}</span>
       {i < labels.length - 1 && <span className="mx-1 h-px w-5 bg-slate-300 sm:w-8"/>}
     </li>)}
   </ol>;

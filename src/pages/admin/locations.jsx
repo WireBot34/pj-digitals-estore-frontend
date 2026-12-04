@@ -58,10 +58,10 @@ export function LocationsAdmin({ token, tell }) {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><ul className="divide-y divide-slate-100">
         {rows.map((c, i) => <li key={c._id} className={cx("flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5", !c.isActive && "bg-slate-50")}>
           <div className="flex flex-col">
-            <button disabled={busy || i === 0} onClick={() => move(i, -1)} className="rounded p-0.5 text-slate-400 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} up`}><ArrowUp size={15}/></button>
-            <button disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)} className="rounded p-0.5 text-slate-400 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} down`}><ArrowDown size={15}/></button>
+            <button disabled={busy || i === 0} onClick={() => move(i, -1)} className="rounded p-0.5 text-slate-500 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} up`}><ArrowUp size={15}/></button>
+            <button disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)} className="rounded p-0.5 text-slate-500 hover:text-slate-900 disabled:opacity-25" aria-label={`Move ${c.name} down`}><ArrowDown size={15}/></button>
           </div>
-          <div className="min-w-0 flex-1"><p className={cx("truncate font-bold", !c.isActive && "text-slate-400 line-through")}>{c.name}</p>
+          <div className="min-w-0 flex-1"><p className={cx("truncate font-bold", !c.isActive && "text-slate-500 line-through")}>{c.name}</p>
             <p className="text-xs text-slate-500">{c.shops} shop{c.shops === 1 ? "" : "s"} · {c.drivers} delivery partner{c.drivers === 1 ? "" : "s"} · {c.addresses} saved address{c.addresses === 1 ? "" : "es"}</p>
             <p className="text-xs text-slate-500">{deliveryText(c)}</p></div>
           {!c.isActive && <Pill tone="gray">Hidden</Pill>}

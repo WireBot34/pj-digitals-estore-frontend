@@ -114,7 +114,7 @@ function JobCard({ job, onAction, busy }) {
     </div>
     {["assigned", "accepted", "picked_up", "on_the_way"].includes(job.status) && <>
       <button onClick={() => setShowMap((v) => !v)} className="btn-secondary mt-4 px-3 py-2 text-xs"><MapIcon size={14}/> {showMap ? "Hide map" : "Show map & route"}</button>
-      {showMap && <Suspense fallback={<p className="mt-3 text-xs text-slate-400">Loading map…</p>}><JobMap job={job}/></Suspense>}</>}
+      {showMap && <Suspense fallback={<p className="mt-3 text-xs text-slate-500">Loading map…</p>}><JobMap job={job}/></Suspense>}</>}
     {Array.isArray(o.items) && o.items.length > 0 && <p className="mt-4 text-sm text-slate-600"><b className="text-slate-800">Items:</b> {o.items.map((i) => `${i.name}${i.size ? ` (${i.size})` : ""} × ${i.quantity}`).join(", ")}</p>}
     {job.codAmount > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-bold text-amber-800">Collect {money(job.codAmount)} in cash from the customer</p>}
     {o.notes && <p className="mt-3 text-xs text-slate-500">Customer note: {o.notes}</p>}
