@@ -20,7 +20,7 @@ export function Notice({ notice, clear }) {
   </div>;
 }
 
-export function Loading() { return <div className="grid min-h-[50vh] place-items-center"><div className="h-7 w-7 animate-spin rounded-full border-[3px] border-slate-200 border-t-brand-600"/></div>; }
+export function Loading() { return <div className="grid min-h-[50vh] place-items-center" role="status" aria-live="polite"><div className="dots" aria-hidden="true"><span/><span/><span/></div><span className="sr-only">Loading</span></div>; }
 
 /** Placeholder block for loading lists. */
 export const Skeleton = ({ className = "" }) => <div className={cx("animate-pulse rounded-lg bg-slate-200/70", className)}/>;

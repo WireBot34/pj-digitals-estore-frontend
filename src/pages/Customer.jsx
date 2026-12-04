@@ -9,6 +9,7 @@ import { productIdFromParam, productPath } from "../seo.core";
 import { useSeo } from "../seo";
 import { getCoupon, getUsePoints, quotePath, setCoupon, setUsePoints } from "../coupon.core";
 import { areasText, topN } from "../listcap.core";
+import { useTypewriter } from "../motion.jsx";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { payForCheckout, paymentErrorMessage } from "../razorpay";
 import { AdHero, AdStrip } from "../ads";
@@ -45,6 +46,7 @@ export function Home() {
   const [fresh, setFresh] = useState([]);
   const [shops, setShops] = useState([]);
   const [q, setQ] = useState("");
+  const [typing, setTyping] = useState(false); // true while the search box is being used: the hint stops moving
   useEffect(() => {
     // each row loads on its own, so one slow or failing request never blanks the page
     api("/api/products" + qs({ featured: "true", limit: 8 })).then((r) => setFeatured(r.data || [])).catch(() => {});
@@ -55,6 +57,8 @@ export function Home() {
   // "Just added" shouldn't repeat what is already shown above it
   const shown = new Set([...featured, ...assured].map((p) => p._id));
   const justAdded = fresh.filter((p) => !shown.has(p._id)).slice(0, 8);
+  const hintWords = ["a product", ...topN(meta.categories, 4).shown.map((c) => String(c).toLowerCase())].map((w) => `Search for ${w}`);
+  const hint = useTypewriter(hintWords, !typing && !q);
   const search = (e) => { e.preventDefault(); recentSearches.add(q); navigate("/shop" + qs({ search: q.trim() })); };
 
   // the hero shows real products from the shops (never stock photos); with fewer than three pictures it is text only
@@ -94,9 +98,9 @@ export function Home() {
           <h1 className="max-w-xl font-display text-[2.4rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">Buy from the shops in your town.</h1>
           <p className="mt-4 max-w-lg text-base text-slate-600 sm:text-lg">Everyday things from local stores, delivered to your door.</p>
           <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
-            <div className="relative flex-1">
+            <div className="search-field relative flex-1 rounded-lg">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={18}/>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a product" aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} placeholder={hint} aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
             </div>
             <button className="btn-primary h-12 px-5">Search</button>
           </form>
@@ -660,8 +664,8 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
             <span className="w-7 text-center text-sm font-semibold" aria-live="polite">{qty}</span>
             <button type="button" aria-label="Increase" disabled={qty >= (p.stock || 1)} className="grid h-11 w-10 place-items-center" onClick={() => setQty(Math.min(p.stock || 1, qty + 1))}><Plus size={16}/></button>
           </div>
-          <button disabled={!p.stock} onClick={add} className="btn-primary h-11 flex-1">{added ? <><Check size={18}/> Added</> : <><ShoppingBag size={18}/> Add to cart</>}</button>
-          <button onClick={toggleWish} aria-label={wished ? "Remove from wishlist" : "Save to wishlist"} aria-pressed={wished} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50"><Heart size={19} className={wished ? "fill-red-600 text-red-600" : "text-slate-600"}/></button>
+          <button disabled={!p.stock} onClick={add} className="btn-primary h-11 flex-1">{added ? <><svg className="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Added</> : <><ShoppingBag size={18}/> Add to cart</>}</button>
+          <button onClick={toggleWish} aria-label={wished ? "Remove from wishlist" : "Save to wishlist"} aria-pressed={wished} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50"><Heart size={19} className={wished ? "heart-on fill-red-600 text-red-600" : "text-slate-600"}/></button>
         </div>
 
         <div className="mt-8 border-t border-slate-200 pt-6"><h2 className="text-sm font-semibold">About this product</h2><p className="mt-2 whitespace-pre-line leading-7 text-slate-700">{p.description}</p></div>

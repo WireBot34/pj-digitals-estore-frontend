@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate, useNa
 import { useAuth, useClerk, useUser, SignInButton, SignUpButton, UserButton } from "@clerk/clerk-react";
 import { Home as HomeIcon, Search, ShoppingBag, Store, User, UserRound } from "lucide-react";
 import { applyTheme } from "./theme";
+import { FestivalFx } from "./FestivalFx";
+import { CountBadge } from "./motion.jsx";
 import { ThemeToggle } from "./darkmode";
 import { LanguageToggle } from "./i18n";
 import { guestCart } from "./lib/store";
@@ -227,6 +229,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
   return <div className="flex min-h-screen flex-col bg-paper">
     <ScrollManager/>
     <PrivatePagesGuard/>
+    <FestivalFx season={season}/>
     {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{season.greeting}</div>}
     {meta.announcement && <div className="bg-ink px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">{meta.announcement}</div>}
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-paper/95">
@@ -249,7 +252,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           <ThemeToggle/>
           {signedIn && <NotificationBell token={token}/>}
           <Link to="/cart" aria-label={`Cart, ${cartCount} items`} className="relative hidden h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-200/60 md:grid">
-            <ShoppingBag size={20}/>{cartCount > 0 && <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">{cartCount}</span>}
+            <ShoppingBag size={20}/><CountBadge count={cartCount} className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white"/>
           </Link>
           {signedIn
             ? <div className="ml-1 flex items-center gap-3"><Link to="/account" className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 lg:block">Account</Link><UserButton afterSignOutUrl="/"/></div>
@@ -301,7 +304,7 @@ function TabBar({ signedIn, cartCount }) {
       {tabs.map(({ to, label, Icon, end, badge }) => <li key={to}>
         <NavLink to={to} end={end} className={({ isActive }) => cx("relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium", isActive ? "text-brand-700" : "text-slate-500")}>
           {({ isActive }) => <>
-            <span className="relative"><Icon size={22} strokeWidth={isActive ? 2.25 : 1.75}/>{badge > 0 && <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">{badge}</span>}</span>
+            <span className="relative"><Icon size={22} strokeWidth={isActive ? 2.25 : 1.75}/><CountBadge count={badge} className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white"/></span>
             {label}
           </>}
         </NavLink>
