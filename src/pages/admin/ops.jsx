@@ -101,13 +101,14 @@ export function DeliveriesAdmin({ token, tell, manageDriver }) {
   const [assigning, setAssigning] = useState(null);
 
   const override = async (job) => {
-    const status = window.prompt("Set status to: picked_up, on_the_way, delivered or failed", "delivered");
+    const status = (window.prompt("Set status to: picked_up, on_the_way, delivered or failed", "delivered") || "").trim().toLowerCase();
     if (!status) return;
+    if (!["picked_up", "on_the_way", "delivered", "failed"].includes(status)) { tell("Use one of: picked_up, on_the_way, delivered, failed.", "error"); return; }
     const note = window.prompt("Note (why are you overriding the driver?)", "Updated by admin");
     if (note === null) return;
     try { await api(`/api/admin/deliveries/${job._id}/status`, { token: await token(), method: "PUT", body: { status: status.trim(), note } }); tell("Delivery updated."); await reload(); } catch (e) { tell(e.message, "error"); }
   };
-  const cancel = async (job) => { const reason = window.prompt("Reason for cancelling this delivery?"); if (reason === null) return; try { await api(`/api/admin/deliveries/${job._id}/cancel`, { token: await token(), method: "PUT", body: { reason } }); tell("Delivery cancelled."); await reload(); } catch (e) { tell(e.message, "error"); } };
+  const cancel = async (job) => { const reason = (window.prompt("Reason for cancelling this delivery?") || "").trim(); if (!reason) { tell("A reason is needed to cancel a delivery.", "error"); return; } try { await api(`/api/admin/deliveries/${job._id}/cancel`, { token: await token(), method: "PUT", body: { reason } }); tell("Delivery cancelled."); await reload(); } catch (e) { tell(e.message, "error"); } };
 
   return <>
     <SectionHead title="Deliveries" detail="Dispatch orders that are ready, follow every active job, and step in when a driver can't update the status himself."/>

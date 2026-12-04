@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useDialog } from "./dialog";
 import { Copy, Printer, Share2, X } from "lucide-react";
 import { moneyExact as money } from "./money.core";
 import { amountInWords, breakdown, paymentLine, shareText } from "./invoice.core";
@@ -62,6 +63,7 @@ export function InvoiceDocument({ order: o, business, gst, gstin, id }) {
 /** Preview with Print / Save as PDF and Share. (Saving as PDF is the browser's own print dialog: choose "Save as PDF".) */
 export function InvoiceModal({ order, business, gst, gstin, close, onPrint, tell }) {
   const [copied, setCopied] = useState(false);
+  const dlg = useDialog(close);
   const text = shareText(order, business);
   const share = async () => {
     try {
@@ -70,7 +72,7 @@ export function InvoiceModal({ order, business, gst, gstin, close, onPrint, tell
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { tell?.("Could not copy. Select the text and copy it.", "error"); } };
-  return <div className="no-print fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Invoice">
+  return <div ref={dlg} className="no-print fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={order.invoiceNumber ? `Invoice ${order.invoiceNumber}` : `Order slip ${order.orderNumber}`}>
     <div className="mx-auto max-w-[820px]">
       <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 shadow">
         <p className="text-sm font-semibold text-slate-800">{order.invoiceNumber ? `Invoice ${order.invoiceNumber}` : `Order ${order.orderNumber}`}</p>

@@ -20,7 +20,7 @@ export function Users({ token, tell, manageShop, manageDriver }) {
 
   const act = async (fn, ok) => { try { await fn(); tell(ok); await reload(); } catch (e) { tell(e.message, "error"); } };
   const setRoleOf = (u, r) => { if (r === u.role) return; if (!confirm(`Change ${u.name || u.email} to ${prettify(r)}?`)) return; act(async () => api(`/api/admin/users/${u._id}/role`, { token: await token(), method: "PUT", body: { role: r } }), "Role updated."); };
-  const toggle = (u) => act(async () => api(`/api/admin/users/${u._id}/active`, { token: await token(), method: "PUT", body: { isActive: u.isActive === false } }), u.isActive === false ? "Account unblocked." : "Account blocked.");
+  const toggle = (u) => { if (u.isActive !== false && !window.confirm(`Block ${u.name || u.email}? They will not be able to sign in or order.`)) return; act(async () => api(`/api/admin/users/${u._id}/active`, { token: await token(), method: "PUT", body: { isActive: u.isActive === false } }), u.isActive === false ? "Account unblocked." : "Account blocked."); };
   const open = async (u) => { try { setDetail((await api(`/api/admin/users/${u._id}`, { token: await token() })).data); } catch (e) { tell(e.message, "error"); } };
 
   return <>
@@ -30,7 +30,7 @@ export function Users({ token, tell, manageShop, manageDriver }) {
       <td className="px-5 py-4"><select className="input py-1.5 text-xs" value={u.role} onChange={(e) => setRoleOf(u, e.target.value)}>{[...new Set([...ROLES, u.role])].map((r) => <option key={r} value={r}>{prettify(r)}</option>)}</select></td>
       <td className="px-5 py-4 text-slate-500">{day(u.createdAt)}</td>
       <td className="px-5 py-4"><Pill tone={u.isActive === false ? "red" : "green"}>{u.isActive === false ? "Blocked" : "Active"}</Pill></td>
-      <td className="px-5 py-4"><div className="flex justify-end"><button onClick={() => toggle(u)} className={cx("rounded-lg border p-2", u.isActive === false ? "border-emerald-100 text-emerald-700 hover:bg-emerald-50" : "border-red-100 text-red-600 hover:bg-red-50")} title={u.isActive === false ? "Unblock" : "Block"}>{u.isActive === false ? <ShieldCheck size={15}/> : <ShieldOff size={15}/>}</button></div></td></tr>)}</Table>}
+      <td className="px-5 py-4"><div className="flex justify-end"><button onClick={() => toggle(u)} className={cx("rounded-lg border p-2", u.isActive === false ? "border-emerald-100 text-emerald-700 hover:bg-emerald-50" : "border-red-100 text-red-600 hover:bg-red-50")} title={u.isActive === false ? "Unblock" : "Block"} aria-label={`${u.isActive === false ? "Unblock" : "Block"} ${u.name || u.email || "user"}`}>{u.isActive === false ? <ShieldCheck size={15}/> : <ShieldOff size={15}/>}</button></div></td></tr>)}</Table>}
     {!loading && !data.length && <Empty title="No users found" detail="Try another search."/>}
     <Pager pagination={pagination} onPage={setPage}/>
     {detail && <Modal title={detail.user.name || detail.user.email} subtitle={`${detail.user.email || ""} · ${prettify(detail.user.role)}`} close={() => setDetail(null)}>

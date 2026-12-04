@@ -80,7 +80,7 @@ function Settlements({ token, tell }) {
   const [paying, setPaying] = useState(null);
   const [detail, setDetail] = useState(null);
   const view = async (s) => { try { setDetail((await api(`/api/admin/settlements/${s._id}`, { token: await token() })).data); } catch (e) { tell(e.message, "error"); } };
-  const voidIt = async (s) => { const reason = window.prompt("Why void this settlement? Its orders go back to 'owed'."); if (reason === null) return; try { await api(`/api/admin/settlements/${s._id}`, { token: await token(), method: "PUT", body: { status: "void", reason } }); tell("Settlement voided."); await reload(); } catch (e) { tell(e.message, "error"); } };
+  const voidIt = async (s) => { const reason = (window.prompt("Why void this settlement? Its orders go back to 'owed'.") || "").trim(); if (!reason) { tell("A reason is needed to void a settlement.", "error"); return; } try { await api(`/api/admin/settlements/${s._id}`, { token: await token(), method: "PUT", body: { status: "void", reason } }); tell("Settlement voided."); await reload(); } catch (e) { tell(e.message, "error"); } };
   const exp = async () => { try { await download("/api/admin/settlements/export.csv" + qs({ status }), await token(), "settlements.csv"); } catch (e) { tell(e.message, "error"); } };
   return <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><Seg options={[["", "All"], "pending", "paid", "void"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/><button onClick={exp} className="btn-secondary px-3 py-2 text-xs"><Download size={14}/> Export CSV</button></div>

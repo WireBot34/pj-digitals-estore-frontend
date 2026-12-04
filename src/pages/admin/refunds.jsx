@@ -60,7 +60,7 @@ export function RefundsAdmin({ token, tell }) {
       {pending.length > 0 && <div><h3 className="mb-2 text-sm font-bold text-slate-700">Waiting to be paid back</h3>
         <Table head={["Order", "Amount", "Reason", "Added", "Actions"]} min={640}>
           {pending.map((r) => <tr key={r._id}><td className="px-5 py-3 font-bold">{r.orderNumber}</td><td className="px-5 py-3 font-bold">{inr(r.amount)}</td><td className="px-5 py-3">{reasonOf(r.reason)}{r.chargeShop ? <span className="ml-1 text-xs font-semibold text-amber-700">· shop pays</span> : null}{r.note ? <span className="block text-xs text-slate-500">{r.note}</span> : null}</td><td className="px-5 py-3">{when(r.createdAt)}</td>
-            <td className="px-5 py-3 text-right"><span className="inline-flex gap-2"><button disabled={busy} className="btn-primary px-3 py-1.5 text-xs" onClick={() => setPaying({ id: r._id, reference: "", amount: r.amount, order: r.orderNumber })}>Mark paid</button><button disabled={busy} className="btn-secondary px-3 py-1.5 text-xs" onClick={() => call(`/api/admin/refunds/${r._id}/cancel`, "PUT", undefined, "Refund cancelled.")}>Cancel</button></span></td></tr>)}
+            <td className="px-5 py-3 text-right"><span className="inline-flex gap-2"><button disabled={busy} className="btn-primary px-3 py-1.5 text-xs" onClick={() => setPaying({ id: r._id, reference: "", amount: r.amount, order: r.orderNumber })}>Mark paid</button><button disabled={busy} className="btn-secondary px-3 py-1.5 text-xs" onClick={() => window.confirm("Cancel this pending refund?") && call(`/api/admin/refunds/${r._id}/cancel`, "PUT", undefined, "Refund cancelled.")}>Cancel</button></span></td></tr>)}
         </Table></div>}
     </>}
 

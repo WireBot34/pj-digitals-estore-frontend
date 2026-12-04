@@ -862,6 +862,8 @@ const choice = (on) => cx("flex cursor-pointer gap-3 rounded-lg border p-4 trans
 
 export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
   const attemptKey = useRef(null); // one key per checkout attempt, so a retry or double tap can't place the order twice
+  const inflight = useRef(false); // set at once on submit: state updates are too slow to stop a very fast double tap
+  const savedAddress = useRef({ sig: "", id: "" }); // a new address is saved once per attempt, then reused on retry
   const BUSINESS = useBusiness();
   usePageTitle("Checkout");
   const meta = useMeta();
@@ -895,15 +897,19 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
   useEffect(() => { load(); }, [load]);
   // the delivery fee depends on the chosen address's area, so ask the server again when it changes
   const quoted = useRef("");
+  const area = addressId ? "" : String(form.location || ""); // for a new address, the area they pick decides the fee
   useEffect(() => {
     if (!signedIn || loading) return;
-    if (quoted.current === "") { quoted.current = addressId || "-"; return; } // the first quote came with the page
-    if (quoted.current === (addressId || "-")) return;
-    quoted.current = addressId || "-";
-    (async () => { try { const q = await api(quotePath({ addressId, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); setQuote(q?.data || null); } catch { /* keep the last quote; the server re-checks when the order is placed */ } })();
-  }, [addressId, signedIn, loading, token]);
+    const sig = `${addressId || "-"}|${area}`;
+    if (quoted.current === "") { quoted.current = sig; return; } // the first quote came with the page
+    if (quoted.current === sig) return;
+    quoted.current = sig;
+    let dead = false;
+    (async () => { try { const q = await api(quotePath({ addressId, location: area, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); if (!dead) setQuote(q?.data || null); } catch { /* keep the last quote; the server re-checks when the order is placed */ } })();
+    return () => { dead = true; };
+  }, [addressId, area, signedIn, loading, token]);
 
-  const reloadQuote = async () => { try { const q = await api(quotePath({ addressId, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); setQuote(q?.data || null); } catch { /* the server re-checks when the order is placed */ } };
+  const reloadQuote = async () => { try { const q = await api(quotePath({ addressId, location: area, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); setQuote(q?.data || null); } catch { /* the server re-checks when the order is placed */ } };
 
   // fill in what the account already knows
   useEffect(() => {
@@ -920,24 +926,31 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (inflight.current) return;
     if (addressId && addresses.find((x) => x._id === addressId)?.phoneMissing) { tell("Add a mobile number to this address first.", "error"); return; }
     if (!addressId) {
       const found = validateAddress(form);
       setErrors(found);
       if (Object.keys(found).length) { tell("Please fix the highlighted fields.", "error"); focusFirstError(); return; }
     }
+    inflight.current = true;
     setBusy(true);
     try {
       const t = await token();
       if (!attemptKey.current) attemptKey.current = newAttemptKey();
-      const body = { paymentMethod: payment, notes: notes || undefined, idempotencyKey: attemptKey.current, couponCode: quote?.coupon?.code || undefined, usePoints: quote?.loyalty?.applied > 0 || undefined };
+      // if the price refresh failed, still send what the customer applied: the server checks it again
+      const body = { paymentMethod: payment, notes: notes || undefined, idempotencyKey: attemptKey.current, couponCode: quote ? quote.coupon?.code || undefined : getCoupon() || undefined, usePoints: quote ? quote.loyalty?.applied > 0 || undefined : getUsePoints() || undefined };
       if (addressId) {
         body.addressId = addressId;
       } else {
         const address = { ...Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, form[k]])), ...(hasPin(form) ? pinFields(form) : {}), phone: normalizePhone(form.phone) };
         if (saveAddress) {
-          const saved = await api("/api/address", { token: t, method: "POST", body: { ...address, isDefault: !addresses.length } });
-          body.addressId = saved.data._id;
+          const sig = JSON.stringify(address);
+          if (savedAddress.current.sig !== sig) { // saved once: a retry after a failed order must not make a second copy
+            const saved = await api("/api/address", { token: t, method: "POST", body: { ...address, isDefault: !addresses.length } });
+            savedAddress.current = { sig, id: saved.data._id };
+          }
+          body.addressId = savedAddress.current.id;
         } else {
           body.shippingAddress = address;
         }
@@ -945,8 +958,9 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
 
       const placed = await api("/api/orders", { token: t, method: "POST", body });
       attemptKey.current = null; // placed: the next checkout is a new attempt
+      savedAddress.current = { sig: "", id: "" };
       setCoupon(""); setUsePoints(false); // a coupon is used up with the order; points are asked for again next time
-      await refreshCartCount();
+      try { await refreshCartCount(); } catch { /* the order is placed; a failed badge refresh must not look like a failed order */ }
 
       let paid = false;
       if (placed.payment) {
@@ -963,6 +977,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
     } catch (err) {
       tell(err.message, "error");
     } finally {
+      inflight.current = false;
       setBusy(false);
     }
   };

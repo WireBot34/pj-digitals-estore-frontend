@@ -254,12 +254,15 @@ function Orders({ token, tell }) {
   const { data, pagination, loading, reload } = useList("/api/orders/admin/all", { page, limit: 15, status, paymentStatus, search: q }, token, tell);
 
   const update = async (order, next) => {
+    // delivered and cancelled cannot be undone, so ask first (the dropdown shows the old value again if you say no)
+    if (["cancelled", "delivered"].includes(next) && !window.confirm(`Mark order ${order.orderNumber || ""} as ${next}? This cannot be undone.`)) return;
     try { await api(`/api/orders/${order._id}/status`, { token: await token(), method: "PUT", body: { orderStatus: next } }); tell("Order status updated."); await reload(); } catch (e) { tell(e.message, "error"); }
   };
 
   const overridePayment = async (o) => {
-    const next = window.prompt(`Set payment status for ${o.orderNumber} (pending, paid, failed, refunded):`, o.paymentStatus);
+    const next = (window.prompt(`Set payment status for ${o.orderNumber} (pending, paid, failed, refunded):`, o.paymentStatus) || "").trim().toLowerCase();
     if (!next || next === o.paymentStatus) return;
+    if (!["pending", "paid", "failed", "refunded"].includes(next)) { tell("Use one of: pending, paid, failed, refunded.", "error"); return; }
     const note = window.prompt("Note for the activity log:", "Manual correction") ?? "";
     try { await api(`/api/admin/orders/${o._id}/payment`, { token: await token(), method: "PUT", body: { paymentStatus: next.trim(), note } }); tell("Payment status updated."); await reload(); } catch (e) { tell(e.message, "error"); }
   };
