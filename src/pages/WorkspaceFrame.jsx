@@ -16,7 +16,7 @@ export function WorkspaceFrame({ title, subtitle, tabs, tab, setTab, actions, to
           <p className="flex items-center gap-2 font-display text-base font-bold sm:text-lg">{brand.name}{exit && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">Admin mode</span>}</p>
           <p className="truncate text-xs text-slate-500">{title}{subtitle ? ` · ${subtitle}` : ""}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">{actions}<ThemeToggle/>{exit
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-3">{actions}<ThemeToggle/>{exit
           ? <button onClick={exit} className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white sm:px-4">Back to admin</button>
           : <><NotificationBell token={token}/><Link to="/" className="btn-secondary px-3 py-2 text-xs">Open store</Link><UserButton afterSignOutUrl="/"/></>}</div>
       </div>

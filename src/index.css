@@ -6,7 +6,7 @@
   --brand-50:238 246 241;--brand-100:217 234 223;--brand-200:182 213 194;--brand-300:136 185 156;--brand-400:85 152 116;--brand-500:47 122 86;--brand-600:31 106 73;--brand-700:25 85 57;--brand-800:21 68 48;--brand-900:16 55 42;--brand-950:9 32 26;
   --slate-50:250 250 249;--slate-100:245 245 244;--slate-200:231 229 228;--slate-300:214 211 209;--slate-400:168 162 158;--slate-500:120 113 108;--slate-600:87 83 78;--slate-700:68 64 60;--slate-800:41 37 36;--slate-900:28 25 23;--slate-950:12 10 9;
   --surface:255 255 255;
-  font-family:"Hanken Grotesk",system-ui,sans-serif;
+  font-family:"Hanken Grotesk","Noto Sans Malayalam",system-ui,sans-serif;
   color:#1c1b18;background:#f6f4ef;
   font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;
   --safe-bottom:env(safe-area-inset-bottom,0px);

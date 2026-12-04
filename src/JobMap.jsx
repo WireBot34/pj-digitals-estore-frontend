@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { escapeHtml } from "./html.core";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Crosshair, ExternalLink, LocateFixed, Navigation, Phone, RefreshCw } from "lucide-react";
@@ -156,8 +157,8 @@ export default function JobMap({ job }) {
   useEffect(() => {
     const m = map.current; if (!m) return;
     const g = layers.current.group; g.clearLayers();
-    if (pickup && !past) L.marker(pickup, { icon: pinIcon("P", "#f59e0b") }).bindPopup(`<b>Pickup</b><br>${job.pickup?.name || "Shop"}`).addTo(g);
-    if (drop) L.marker(drop, { icon: pinIcon("D", "#16a34a") }).bindPopup(`<b>Deliver to</b><br>${job.drop?.fullName || "Customer"}${exactDrop ? "<br>Customer's own pin" : ""}`).addTo(g);
+    if (pickup && !past) L.marker(pickup, { icon: pinIcon("P", "#f59e0b") }).bindPopup(`<b>Pickup</b><br>${escapeHtml(job.pickup?.name || "Shop")}`).addTo(g);
+    if (drop) L.marker(drop, { icon: pinIcon("D", "#16a34a") }).bindPopup(`<b>Deliver to</b><br>${escapeHtml(job.drop?.fullName || "Customer")}${exactDrop ? "<br>Customer's own pin" : ""}`).addTo(g);
     if (me) L.marker(me.exact || me, { icon: meIcon }).bindPopup("You are here").addTo(g);
     if (route && !routeErr) L.polyline(route.line, { color: "#4f46e5", weight: 5, opacity: 0.8 }).addTo(g);
     else if (stops.length > 1) L.polyline(stops.map((p) => [p.lat, p.lng]), { color: "#4f46e5", weight: 3, dashArray: "6 8" }).addTo(g);

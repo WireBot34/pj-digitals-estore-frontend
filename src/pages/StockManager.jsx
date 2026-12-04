@@ -94,7 +94,7 @@ function ReceivePanel({ token, tell, onSaved, onAddNew }) {
     const q = text.trim();
     if (!q) return;
     const exact = suggest.find((p) => p.barcode === q || p.sku === q);
-    if (exact) { addProduct(exact); } else if (!(await addCode(q)) && suggest.length === 1 && !looksLikeCode(q)) { addProduct(suggest[0]); }
+    if (exact) { addProduct(exact); } else if (!(await addCode(q)) && suggest.length === 1) { addProduct(suggest[0]); } // a typed name with one match: add it
     setText(""); setSuggest([]);
     input.current?.focus();
   };
@@ -186,7 +186,7 @@ function Inventory({ token, tell, tick, onChanged }) {
         <button type="button" onClick={exportCsv} className="btn-secondary"><Download size={16}/> Export</button>
         <button type="button" onClick={() => setImporting(true)} className="btn-secondary"><Upload size={16}/> Import CSV</button></div></div>
     <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">{chips.map(([k, label]) => <button key={k} type="button" onClick={() => { setFilter(k); setPage(1); }} className={cx("shrink-0 rounded-full border px-4 py-2 text-sm font-semibold", filter === k ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}</div>
-    {loading ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={q || filter !== "all" ? "No products match. Try another filter or search." : "Add products on the Products tab, or scan a barcode above to add your first one."}/> :
+    {loading && !data.length ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={q || filter !== "all" ? "No products match. Try another filter or search." : "Add products on the Products tab, or scan a barcode above to add your first one."}/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Product</th><th className="px-5 py-4">Store price</th><th className="px-5 py-4">Cost</th><th className="px-5 py-4">Stock</th><th className="px-5 py-4">Value at cost</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{data.map((p) => <tr key={p._id}>

@@ -5,7 +5,8 @@ import { SupportPanel } from "./SupportPanel";
 import { PayoutFields, Stat } from "./admin/common";
 import { useMeta } from "../meta";
 import { useList } from "../useList";
-import { Empty, Loading, Pager, Pill, cx, prettify } from "../ui";
+import { Empty, InputSheet, Loading, Pager, Pill, cx, prettify } from "../ui";
+import { otpError, reasonError } from "../input.core";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
 
 const TABS = [["active", "Active jobs"], ["history", "History"], ["earnings", "Earnings"], ["profile", "My profile"], ["help", "Help"]];
@@ -133,18 +134,18 @@ function ActiveJobs({ token, tell, refreshMe, available, onMode }) {
   }, [token, tell]);
   useEffect(() => { load(); const id = setInterval(load, 30000); return () => clearInterval(id); }, [load]); // new assignments show up on their own
 
-  const act = async (job, status, needsReason) => {
-    let note;
-    if (needsReason) {
-      note = window.prompt(status === "rejected" ? "Why are you rejecting this job?" : "What went wrong with the delivery?");
-      if (!note || !note.trim()) return;
-    }
-    let otp;
+  const [ask, setAsk] = useState(null); // the sheet that is open: a reason, the delivery code, or "cash collected?"
+  const act = (job, status, needsReason) => {
+    if (needsReason) { setAsk({ kind: "reason", job, status }); return; }
     if (status === "delivered" && job.otpRequired) {
       if (job.otpLocked) { tell("Too many wrong codes. Call the shop or admin to complete this delivery.", "error"); return; }
-      otp = window.prompt("Ask the customer for their 4-digit delivery code and type it here:");
-      if (!otp || !otp.trim()) return;
+      setAsk({ kind: "otp", job, status }); return;
     }
+    if (status === "delivered" && job.codAmount > 0) { setAsk({ kind: "cash", job, status }); return; }
+    return run(job, status, {});
+  };
+  const run = async (job, status, { note, otp }) => {
+    setAsk(null);
     setBusyId(job._id);
     try { await api(`/api/delivery/jobs/${job._id}/status`, { token: await token(), method: "PUT", body: { status, note, otp } }); tell(status === "delivered" ? "Delivery completed. Great work!" : "Job updated."); await load(); if (status === "delivered") await refreshMe(); }
     catch (e) { tell(e.message, "error"); } finally { setBusyId(""); }
@@ -155,6 +156,9 @@ function ActiveJobs({ token, tell, refreshMe, available, onMode }) {
     {!available && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">You're offline. Switch to Online (top right) so the store team can assign you jobs.</p>}
     {jobs === null ? <Loading/> : !jobs.length ? <Empty title="No active jobs" detail="New assignments will appear here and in your notifications."/> :
       <div className="space-y-4">{jobs.map((j) => <JobCard key={j._id} job={j} onAction={act} busy={busyId === j._id}/>)}</div>}
+    {ask?.kind === "reason" && <InputSheet danger title={ask.status === "rejected" ? "Reject this job?" : "Can't deliver?"} message={ask.status === "rejected" ? "The store team is told so they can send it to someone else." : "The shop and customer are told what went wrong."} label={ask.status === "rejected" ? "Why are you rejecting it?" : "What went wrong?"} validate={reasonError} confirmLabel={ask.status === "rejected" ? "Reject job" : "Mark as failed"} onClose={() => setAsk(null)} onConfirm={(note) => run(ask.job, ask.status, { note })}/>}
+    {ask?.kind === "otp" && <InputSheet title="Delivery code" message={`Ask the customer for their 4-digit code.${ask.job.codAmount > 0 ? ` Collect ${money(ask.job.codAmount)} in cash first.` : ""}`} label="4-digit code" inputMode="numeric" maxLength={4} validate={otpError} confirmLabel="Complete delivery" onClose={() => setAsk(null)} onConfirm={(otp) => run(ask.job, ask.status, { otp })}/>}
+    {ask?.kind === "cash" && <InputSheet noInput title="Cash collected?" message={`Have you collected ${money(ask.job.codAmount)} in cash from the customer?`} confirmLabel="Yes, mark delivered" cancelLabel="Not yet" onClose={() => setAsk(null)} onConfirm={() => run(ask.job, ask.status, {})}/>}
   </>;
 }
 

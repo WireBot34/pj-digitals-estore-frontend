@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { SignInButton } from "@clerk/clerk-react";
 import { useBrand } from "./brand";
+import { useDialog } from "./dialog";
 import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, Package, RefreshCw, ShieldCheck, Star, WifiOff, X } from "lucide-react";
 
 export const cx = (...a) => a.filter(Boolean).join(" ");
@@ -224,4 +225,33 @@ export function ReasonSheet({ title = "Cancel this order?", message, reasons = [
         <button type="button" disabled={!ok || busy} onClick={go} className="inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">{busy ? "Please wait..." : confirmLabel}</button>
       </div>
     </div></div>;
+}
+
+
+/** A small sheet that asks for one value (a delivery code, a reason) or just confirms. It replaces window.prompt, which phones dismiss easily and cannot check what was typed. */
+export function InputSheet({ title, message, label, inputMode, maxLength = 200, validate, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, noInput = false, onConfirm, onClose }) {
+  const ref = useDialog(onClose);
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState(false); // show the error only after the first try
+  const [busy, setBusy] = useState(false);
+  const error = !noInput && validate ? validate(value) : "";
+  const go = async (e) => {
+    e?.preventDefault();
+    if (busy) return;
+    if (error) { setShown(true); return; }
+    setBusy(true);
+    try { await onConfirm(noInput ? undefined : value.trim()); } finally { setBusy(false); }
+  };
+  return <div ref={ref} className="fixed inset-0 z-[120] grid place-items-end bg-black/45 sm:place-items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <form role="dialog" aria-modal="true" aria-label={title} onSubmit={go} className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-xl" style={{ paddingBottom: "calc(1.25rem + var(--safe-bottom))" }}>
+      <h2 className="font-display text-lg font-bold">{title}</h2>
+      {message && <p className="mt-1 text-sm text-slate-600">{message}</p>}
+      {!noInput && <div className="mt-4"><label className="label" htmlFor="input-sheet-field">{label}</label>
+        <input id="input-sheet-field" autoFocus inputMode={inputMode} maxLength={maxLength} autoComplete="off" aria-invalid={shown && !!error} aria-describedby={shown && error ? "input-sheet-error" : undefined} className="input mt-1 w-full" value={value} onChange={(e) => { setValue(e.target.value); }}/>
+        {shown && error && <p id="input-sheet-error" role="alert" className="mt-1 text-xs font-medium text-red-700">{error}</p>}</div>}
+      <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" disabled={busy} onClick={onClose} className="btn-secondary">{cancelLabel}</button>
+        <button type="submit" disabled={busy} className={danger ? "inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" : "btn-primary"}>{busy ? "Please wait..." : confirmLabel}</button>
+      </div>
+    </form></div>;
 }

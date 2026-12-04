@@ -17,8 +17,8 @@ export default {
     extend: {
       colors: { slate: scale("slate"), indigo: brand, violet: brand, brand, paper: "#f6f4ef", ink: "#1c1b18" },
       fontFamily: {
-        sans: ['"Hanken Grotesk"', "system-ui", "sans-serif"],
-        display: ['"Bricolage Grotesque"', '"Hanken Grotesk"', "system-ui", "sans-serif"],
+        sans: ['"Hanken Grotesk"', '"Noto Sans Malayalam"', "system-ui", "sans-serif"],
+        display: ['"Bricolage Grotesque"', '"Hanken Grotesk"', '"Noto Sans Malayalam"', "system-ui", "sans-serif"],
       },
       borderRadius: { DEFAULT: "4px", md: "5px", lg: "6px", xl: "8px", "2xl": "10px", "3xl": "12px" },
       boxShadow: {

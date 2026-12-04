@@ -4,7 +4,8 @@ import { api, download, imageOf, money, sized } from "../api";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { useList } from "../useList";
 import { Bars, Delta, SalesChart } from "../charts";
-import { Empty, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify } from "../ui";
+import { Empty, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify } from "../ui";
+import { parseStock } from "../input.core";
 import { ProductModal } from "./Admin";
 import { Stock } from "./StockManager";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
@@ -29,9 +30,10 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
 
   // manualOpen is the owner's own switch; isOpen / hours is the live answer (switch AND opening hours)
   const manualOpen = shop.manualOpen !== false;
-  const toggleOpen = async () => {
-    let reason = "";
-    if (manualOpen) { reason = window.prompt("Close the shop now? Customers will not be able to order until you reopen it.\n\nReason shown to customers (optional):", "") ; if (reason === null) return; }
+  const [closing, setClosing] = useState(false);
+  const toggleOpen = () => { if (manualOpen) setClosing(true); else setOpenState(""); };
+  const setOpenState = async (reason) => {
+    setClosing(false);
     setBusy(true);
     try { await api("/api/shop/me", { token: await token(), method: "PUT", body: { isOpen: !manualOpen, closedReason: manualOpen ? reason.trim().slice(0, 80) : "" } }); await refreshMe(); }
     catch (e) { tell(e.message, "error"); } finally { setBusy(false); }
@@ -40,6 +42,7 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
   const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
 
   return <WorkspaceFrame exit={exit} title={shop.name} subtitle={exit ? `${shop.location} · managing as admin` : shop.location} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
+    {closing && <InputSheet danger title="Close the shop now?" message="Customers cannot order until you reopen it." label="Reason shown to customers (optional)" maxLength={80} confirmLabel="Close shop" cancelLabel="Keep open" onClose={() => setClosing(false)} onConfirm={(r) => setOpenState(r || "")}/>}
     {tab === "overview" && <Overview token={token} tell={tell} setTab={setTab}/>}
     {tab === "products" && <Products token={token} tell={tell}/>}
     {tab === "stock" && <Stock token={token} tell={tell}/>}
@@ -89,10 +92,15 @@ function StockCell({ product, token, tell, onChanged }) {
     try { await api(`/api/shop/products/${product._id}/stock`, { token: await token(), method: "PUT", body }); await onChanged(); }
     catch (e) { tell(e.message, "error"); setVal(String(product.stock)); }
   };
-  const commit = () => { if (val.trim() === "" || Number(val) === product.stock) { setVal(String(product.stock)); return; } send({ stock: Number(val) }); };
-  return <div className="flex items-center gap-1"><button type="button" className="qty" disabled={product.stock <= 0} onClick={() => send({ adjust: -1 })}>−</button>
-    <input className="input w-16 px-2 py-1 text-center" inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}/>
-    <button type="button" className="qty" onClick={() => send({ adjust: 1 })}>+</button></div>;
+  const commit = () => {
+    const n = parseStock(val);
+    if (!n.ok) { tell(n.error, "error"); setVal(String(product.stock)); return; } // letters, minus signs and decimals are not stock counts
+    if (n.value === product.stock) { setVal(String(product.stock)); return; }
+    send({ stock: n.value });
+  };
+  return <div className="flex items-center gap-1"><button type="button" className="qty" aria-label={`One less ${product.name}`} disabled={product.stock <= 0} onClick={() => send({ adjust: -1 })}>−</button>
+    <input className="input w-16 px-2 py-1 text-center" aria-label={`Stock of ${product.name}`} inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}/>
+    <button type="button" className="qty" aria-label={`One more ${product.name}`} onClick={() => send({ adjust: 1 })}>+</button></div>;
 }
 
 function Products({ token, tell }) {
@@ -119,7 +127,7 @@ function Products({ token, tell }) {
       <div className="flex flex-wrap items-center gap-2"><div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16}/><input className="input pl-9" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)}/></div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={lowStock} onChange={(e) => { setLowStock(e.target.checked); setPage(1); }}/> Low stock</label>
         <button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={16}/> Add product</button></div></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No products yet" detail="Add your first product to start selling."/> :
+    {loading && !data.length ? <Loading/> : !data.length ? <Empty title={search ? "No products match" : "No products yet"} detail={search ? "Try another search." : "Add your first product to start selling."}/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Product</th><th className="px-5 py-4">Category</th><th className="px-5 py-4">Price</th><th className="px-5 py-4">Stock</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{data.map((p) => <tr key={p._id}>
