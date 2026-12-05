@@ -2,7 +2,7 @@ import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffe
 import { Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useAuth, useClerk, useUser, SignInButton, SignUpButton, UserButton } from "@clerk/clerk-react";
 import { Home as HomeIcon, Search, ShoppingBag, Store, User, UserRound } from "lucide-react";
-import { applyTheme, greetingFor } from "./theme";
+import { applyTheme, greetingFor, previewOf, stopPreview } from "./theme";
 import { SeasonOrnament } from "./SeasonOrnament";
 import { FestivalFx } from "./FestivalFx";
 import { CountBadge } from "./motion.jsx";
@@ -231,6 +231,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
     <ScrollManager/>
     <PrivatePagesGuard/>
     <FestivalFx season={season} override={meta.theme?.fx} intensity={meta.theme?.intensity}/>
+    {previewOf() && <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-1.5 text-xs font-semibold text-amber-950 sm:text-sm">Previewing "{previewOf()}" on this device only. <button type="button" onClick={stopPreview} className="underline">Stop preview</button></div>}
     {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{greetingFor(season, meta.theme)}</div>}
     {season && meta.theme?.decor !== false && <SeasonOrnament season={season}/>}
     {meta.announcement && <div className="bg-ink px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">{meta.announcement}</div>}

@@ -92,6 +92,16 @@ export function hueSatOf(hex) {
   return { hue: h, sat: Math.max(30, Math.min(75, Math.round(s * 100))) };
 }
 
+/** The festival this browser tab is previewing (from ?theme= in the address), or "". */
+export function previewOf() { try { return sessionStorage.getItem("pj_theme") || ""; } catch { return ""; } }
+
+/** Ends the preview: forgets it and goes to the same page without ?theme=, so the live setting shows again. */
+export function stopPreview() {
+  try { sessionStorage.removeItem("pj_theme"); } catch { /* storage can be blocked */ }
+  const u = new URL(window.location.href); u.searchParams.delete("theme");
+  window.location.replace(u.pathname + (u.search || "") + u.hash);
+}
+
 export function applyTheme(server = null, primary = "") {
   let forced = null;
   try {

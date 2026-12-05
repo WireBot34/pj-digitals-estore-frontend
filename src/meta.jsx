@@ -24,10 +24,12 @@ const MetaContext = createContext(DEFAULT_META);
 export function MetaProvider({ children }) {
   const [meta, setMeta] = useState(DEFAULT_META);
   useEffect(() => {
-    const load = () => api("/api/meta").then((r) => r.data && (rememberBrand(r.data.brand), configureErrorReporting(r.data.monitoring?.dsn), setMeta({ ...DEFAULT_META, ...r.data, loaded: true }))).catch(() => {});
+    // `fresh` skips the browser and edge copies (a different address each time): used right after an admin change, so it shows at once
+    const load = (fresh) => api(fresh === true ? `/api/meta?fresh=${Date.now()}` : "/api/meta").then((r) => r.data && (rememberBrand(r.data.brand), configureErrorReporting(r.data.monitoring?.dsn), setMeta({ ...DEFAULT_META, ...r.data, loaded: true }))).catch(() => {});
     load();
-    window.addEventListener("meta:reload", load); // the admin changed categories or settings
-    return () => window.removeEventListener("meta:reload", load);
+    const onReload = () => load(true);
+    window.addEventListener("meta:reload", onReload); // the admin changed categories or settings
+    return () => window.removeEventListener("meta:reload", onReload);
   }, []);
   return <MetaContext.Provider value={meta}>{children}</MetaContext.Provider>;
 }

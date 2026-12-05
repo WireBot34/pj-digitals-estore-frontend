@@ -172,7 +172,7 @@ export function SettingsAdmin({ token, tell }) {
     e.preventDefault(); setBusy(true);
     try {
       const body = { commissionRate: Number(s.commissionPct) / 100, taxRate: Number(s.taxPct) / 100, driverFee: Number(s.driverFee), shippingCost: Number(s.shippingCost), codMaxAmount: Number(s.codMaxAmount) || 0, gstRegistered: !!s.gstRegistered, themeOverride: s.themeOverride || "auto", festivalFx: s.festivalFx || "auto", festivalFxIntensity: Number(s.festivalFxIntensity) || 0.8, festivalDecor: s.festivalDecor !== false, festivalGreetings: JSON.stringify(Object.fromEntries(Object.entries(s.greet || {}).filter(([, v]) => String(v || "").trim()))), seasonDates: JSON.stringify(Object.fromEntries(Object.entries(s.dates || {}).filter(([, v]) => v?.[0] && v?.[1]))), gstin: (s.gstin || "").trim(), freeShippingThreshold: Number(s.freeShippingThreshold), lowStockLevel: Number(s.lowStockLevel), allowCod: !!s.allowCod, deliveryOtp: s.deliveryOtp || "cod", shopsCanAssignDrivers: !!s.shopsCanAssignDrivers, announcement: s.announcement || "", supportPhone: s.supportPhone || "", supportEmail: s.supportEmail || "", loyaltyEnabled: !!s.loyaltyEnabled, loyaltyEarnPercent: Number(s.loyaltyEarnPercent), loyaltyMaxRedeemPercent: Number(s.loyaltyMaxRedeemPercent), loyaltyMinRedeem: Number(s.loyaltyMinRedeem) };
-      await api("/api/admin/settings", { token: await token(), method: "PUT", body }); tell("Settings saved. Customers see changes within a minute."); await load();
+      await api("/api/admin/settings", { token: await token(), method: "PUT", body }); window.dispatchEvent(new Event("meta:reload")); tell("Settings saved. This browser shows them now; other visitors within a minute."); await load();
     } catch (err) { tell(err.message, "error"); } finally { setBusy(false); }
   };
   return <>
@@ -204,7 +204,8 @@ export function SettingsAdmin({ token, tell }) {
       </div>
       <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
         <p className="text-sm font-semibold">Festival look</p>
-        <p className="text-xs text-slate-500">Beyond colour: moving effects, decorations under the greeting banner, and your own greeting words. To preview a festival on your own device, add <b>?theme=diwali</b> (or onam, vishu, christmas, newyear) to the shop address.</p>
+        <p className="text-xs text-slate-500">Beyond colour: moving effects, decorations under the greeting banner, and your own greeting words. Effects and decorations appear on the customer pages (not inside this admin panel). Preview a festival on your own device without changing the live shop:</p>
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">{SEASONS.map((x) => <a key={x.id} className="text-brand-700 underline" href={`/?theme=${x.id}`} target="_blank" rel="noreferrer">Preview {x.label}</a>)}<a className="text-slate-600 underline" href="/?theme=off" target="_blank" rel="noreferrer">Preview normal colours</a></p>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <Field label="Moving effect"><select className="input w-full" value={s.festivalFx || "auto"} onChange={set("festivalFx")}>{FX_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <Field label={`Effect strength: ${Math.round((Number(s.festivalFxIntensity) || 0.8) * 100)}%`} hint="Phones always show fewer, and visitors can switch effects off."><input type="range" min="0.1" max="1" step="0.1" className="w-full" value={Number(s.festivalFxIntensity) || 0.8} onChange={set("festivalFxIntensity")}/></Field>
