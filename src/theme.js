@@ -68,6 +68,13 @@ export function currentSeason(now = new Date(), forced = null, server = null) {
   }) || null;
 }
 
+/** The banner text: the admin's own words for this festival if they wrote any, else the built-in greeting. */
+export function greetingFor(season, server) {
+  if (!season) return "";
+  const own = server?.greetings?.[season.id];
+  return typeof own === "string" && own.trim() ? own.trim().slice(0, 80) : season.greeting;
+}
+
 const DEFAULT_SCALE = null; // the default green lives in index.css
 
 /** Reads ?theme=, remembers it for the tab, applies the CSS variables and returns the season. */

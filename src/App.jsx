@@ -2,7 +2,8 @@ import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffe
 import { Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useAuth, useClerk, useUser, SignInButton, SignUpButton, UserButton } from "@clerk/clerk-react";
 import { Home as HomeIcon, Search, ShoppingBag, Store, User, UserRound } from "lucide-react";
-import { applyTheme } from "./theme";
+import { applyTheme, greetingFor } from "./theme";
+import { SeasonOrnament } from "./SeasonOrnament";
 import { FestivalFx } from "./FestivalFx";
 import { CountBadge } from "./motion.jsx";
 import { ThemeToggle } from "./darkmode";
@@ -229,8 +230,9 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
   return <div className="flex min-h-screen flex-col bg-paper">
     <ScrollManager/>
     <PrivatePagesGuard/>
-    <FestivalFx season={season}/>
-    {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{season.greeting}</div>}
+    <FestivalFx season={season} override={meta.theme?.fx} intensity={meta.theme?.intensity}/>
+    {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{greetingFor(season, meta.theme)}</div>}
+    {season && meta.theme?.decor !== false && <SeasonOrnament season={season}/>}
     {meta.announcement && <div className="bg-ink px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">{meta.announcement}</div>}
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-paper/95">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:h-16 sm:px-6">

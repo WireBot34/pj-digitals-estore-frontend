@@ -77,7 +77,7 @@ test("pop only when a count goes up", () => {
 });
 test("the shop shows the effect, the cart badge pops, the search hint types, add-to-cart ticks", () => {
   const app = src("App.jsx");
-  assert.match(app, /<FestivalFx season=\{season\}\/>/);
+  assert.match(app, /<FestivalFx season=\{season\}/);
   assert.equal((app.match(/<CountBadge /g) || []).length, 2);
   const c = src("pages/Customer.jsx");
   assert.match(c, /useTypewriter\(hintWords, !typing && !q\)/);
