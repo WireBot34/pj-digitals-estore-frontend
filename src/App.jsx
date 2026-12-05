@@ -4,6 +4,7 @@ import { useAuth, useClerk, useUser, SignInButton, SignUpButton, UserButton } fr
 import { Home as HomeIcon, Search, ShoppingBag, Store, User, UserRound } from "lucide-react";
 import { applyTheme, greetingFor, previewOf, stopPreview } from "./theme";
 import { SeasonOrnament } from "./SeasonOrnament";
+import { adminView } from "./adminRoute.core";
 import { FestivalFx } from "./FestivalFx";
 import { CountBadge } from "./motion.jsx";
 import { ThemeToggle } from "./darkmode";
@@ -152,6 +153,13 @@ export default function App() {
   const navigate = useNavigate();
   const landed = useRef(false);
   const workspaceKind = role === "shop_owner" ? "shop" : role === "delivery_partner" ? "delivery" : null;
+  // an admin who arrives at the home page is taken to the panel once per tab; "View store" and festival previews stay in the shop
+  useEffect(() => {
+    if (roleLoading || role !== "admin") return;
+    const v = adminView({ role, pathname: location.pathname, search: location.search, seen: adminSeen() });
+    if (v.redirect) { markAdminSeen(); navigate("/admin", { replace: true }); }
+    else if (location.pathname.startsWith("/admin")) markAdminSeen();
+  }, [role, roleLoading, location.pathname, location.search, navigate]);
   useEffect(() => {
     if (landed.current || roleLoading || !workspaceKind) return;
     landed.current = true;
@@ -160,12 +168,12 @@ export default function App() {
 
   if (!isLoaded || (isSignedIn && roleLoading)) return <Loading/>;
 
-  const admin = role === "admin";
+  const view = adminView({ role, pathname: location.pathname, search: location.search, seen: adminSeen() });
   return <ErrorBoundary><ConfirmProvider>
     <Notice notice={notice} clear={() => setNotice(null)}/>
     <OfflineBanner/>
     <Suspense fallback={<Loading/>}>
-      {admin ? (
+      {view.shell === "admin" ? (
         <AdminShell token={token} user={user} signOut={signOut} tell={tell}/>
       ) : workspaceKind && location.pathname.startsWith("/workspace") ? (
         workspaceKind === "shop"
@@ -181,6 +189,9 @@ export default function App() {
     <BackToTop/>
   </ConfirmProvider></ErrorBoundary>;
 }
+
+const adminSeen = () => { try { return sessionStorage.getItem("pj_admin_seen") === "1"; } catch { return false; } };
+const markAdminSeen = () => { try { sessionStorage.setItem("pj_admin_seen", "1"); } catch { /* storage can be blocked: the admin then lands in the panel on each fresh visit to the home page */ } };
 
 const hasWorkspace = (role) => role === "shop_owner" || role === "delivery_partner";
 
@@ -245,6 +256,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           {signedIn && <NavLink to="/wishlist" className={navClass}>Wishlist</NavLink>}
           {signedIn && <NavLink to="/orders" className={navClass}>Orders</NavLink>}
           {signedIn && <NavLink to="/support" className={navClass}>Help</NavLink>}
+          {signedIn && role === "admin" && <NavLink to="/admin" className="text-sm font-semibold text-brand-700">Admin panel</NavLink>}
           {signedIn && hasWorkspace(role)
             ? <NavLink to="/workspace" className="text-sm font-semibold text-brand-700">{role === "shop_owner" ? "My shop" : "My deliveries"}</NavLink>
             : signedIn && <NavLink to="/partner" className={navClass}>Sell or deliver</NavLink>}

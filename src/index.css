@@ -118,6 +118,7 @@ html.dark{color:#f3f0ea;background:#14130f}
 .dark .bg-paper\/95{background-color:rgb(20 19 15 / .95)}
 .dark .bg-white,.dark .input,.dark .btn-secondary,.dark .qty,.dark .card{background-color:rgb(var(--surface) / var(--tw-bg-opacity,1))}
 .dark .bg-white\/90{background-color:rgb(var(--surface) / .9)}
+.dark .bg-white\/95{background-color:rgb(var(--surface) / .95)}
 .dark .bg-white\/60{background-color:rgb(var(--surface) / .6)}
 .dark .fill-white{fill:rgb(var(--surface))}
 .dark .slip-offscreen .bg-white{background-color:#fff}
