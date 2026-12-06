@@ -19,7 +19,7 @@ test("a tab that is previewing a festival says so and can stop", () => {
   assert.match(t, /searchParams\.delete\("theme"\)/);
 });
 test("the admin can open a preview of every festival", () => {
-  const ops = src("pages/admin/ops.jsx");
-  assert.match(ops, /href=\{`\/\?theme=\$\{x\.id\}`\}/);
+  const ops = src("pages/admin/festivals.jsx");
+  assert.match(ops, /href=\{`\/\?theme=\$\{f\.id\}`\}/);
   assert.match(ops, /href="\/\?theme=off"/);
 });

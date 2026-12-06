@@ -23,11 +23,12 @@ test("the admin's effect setting reaches the effect engine", () => {
 });
 test("every festival has a decoration, and every admin choice is a real effect", () => {
   const o = src("SeasonOrnament.jsx");
-  for (const s of SEASONS) assert.match(o, new RegExp(`${s.id}: \\(i\\)`), s.id);
-  const ops = src("pages/admin/ops.jsx");
-  const choices = [...ops.matchAll(/\["(\w+)", "(?:Always|No|Automatic)/g)].map((m) => m[1]);
-  for (const c of choices) assert.ok(c === "auto" || c === "off" || KINDS.includes(c), c);
-  assert.equal(choices.filter((c) => KINDS.includes(c)).length, KINDS.length);
+  const families = [...o.matchAll(/^  (\w+): /gm)].map((m) => m[1]);
+  for (const s of SEASONS) assert.ok(families.includes(s.orn), `${s.id} uses decoration "${s.orn}"`);
+  const fest = src("pages/admin/festivals.jsx");
+  const choices = [...fest.matchAll(/^const FX_LABELS = \{(.*)\};$/gm)][0][1].split(",").map((x) => x.split(":")[0].trim());
+  for (const c of choices) assert.ok(KINDS.includes(c), c);
+  assert.equal(choices.length, KINDS.length); // every effect can be chosen by the admin
 });
 test("decorations are hidden from screen readers and can be switched off by the admin", () => {
   assert.match(src("SeasonOrnament.jsx"), /aria-hidden="true"/);
@@ -39,5 +40,5 @@ test("decorations are hidden from screen readers and can be switched off by the 
 test("the admin form saves the new fields", () => {
   const ops = src("pages/admin/ops.jsx");
   for (const k of ["festivalFx:", "festivalFxIntensity:", "festivalDecor:", "festivalGreetings:"]) assert.ok(ops.includes(k), k);
-  assert.match(ops, /maxLength=\{80\}/);
+  assert.match(src("pages/admin/festivals.jsx"), /maxLength=\{80\}/);
 });

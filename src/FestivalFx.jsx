@@ -1,23 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
-import { fxFor } from "./fx.core";
+import { colorsFor, fxFor } from "./fx.core";
 import { startFx } from "./fx";
 
 const KEY = "pj_fx";
 const read = () => { try { return localStorage.getItem(KEY) === "off"; } catch { return false; } };
 
 /**
- * The festival effect (petals, snow, sparks, confetti) drawn over the shop, plus a small switch so a visitor can turn it off.
+ * The festival effect (petals, snow, sparks, confetti, lanterns, hearts...) drawn over the shop, plus a small switch so a visitor can turn it off.
  * `season` is the active festival from theme.js (or null). `override` and `intensity` come from the admin's settings.
  */
 export function FestivalFx({ season, override, intensity = 0.8 }) {
   const kind = fxFor(season, override);
+  const colors = colorsFor(season, kind);
+  const colorKey = colors ? colors.join(",") : "";
   const canvas = useRef(null);
   const [off, setOff] = useState(read);
   useEffect(() => {
     if (!kind || off) return undefined;
-    const run = startFx(canvas.current, { kind, intensity });
+    const run = startFx(canvas.current, { kind, intensity, colors });
     return () => run.stop();
-  }, [kind, off, intensity]);
+  }, [kind, off, intensity, colorKey]);
   if (!kind) return null;
   const toggle = () => { const n = !off; setOff(n); try { localStorage.setItem(KEY, n ? "off" : "on"); } catch { /* private mode: it just will not be remembered */ } };
   return <>
