@@ -25,7 +25,7 @@ export function ConsentBanner() {
     window.addEventListener("pj:consent", sync); window.addEventListener("pj:consent-open", open);
     return () => { window.removeEventListener("pj:consent", sync); window.removeEventListener("pj:consent-open", open); };
   }, []);
-  const show = on && (reopened || (state === "unset" && !browserOptedOut()));
+  const show = on && (reopened || state === "unset");
   if (!show) return null;
   return <Card state={state} optedOut={browserOptedOut()} close={() => setReopened(false)}/>;
 }
@@ -37,7 +37,7 @@ function Card({ state, optedOut, close }) {
     <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-5">
       <h2 id="consent-title" className="font-display text-base font-bold">Help us improve the shop?</h2>
       <p className="mt-1 text-sm leading-6 text-slate-700">With your OK we count which pages, searches and products people use, so we can fix what is hard to find. We never record your name, phone, address, or payment details, and this is not used for ads. You can change your mind any time under "Privacy choices". <Link to="/legal/privacy" className="font-semibold text-brand-700 underline">Read how it works</Link>.</p>
-      {optedOut && <p className="mt-2 text-xs font-medium text-slate-600">Your browser is set to "do not track", so nothing is measured whatever you choose here.</p>}
+      {optedOut && <p className="mt-2 text-xs font-medium text-slate-600">Your browser asks websites not to track it, so we count nothing unless you press Allow.</p>}
       {state === "granted" && <p className="mt-2 text-xs font-medium text-slate-600">You currently allow it.</p>}
       {state === "denied" && <p className="mt-2 text-xs font-medium text-slate-600">You currently do not allow it.</p>}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:justify-end">

@@ -76,7 +76,7 @@ function Privacy() {
     <P>When you first visit, we ask whether we may count how the shop is used. If you choose "Allow", your browser makes up a random visitor number and sends us simple events: which pages you open, what you search for (with emails and long numbers removed), which products you look at or add to the cart, whether you start checkout, and the total of an order you place. We use this to see what people look for and where they get stuck, so we can fix it, stock better and decide which areas and categories to grow.</P>
     <L items={[
       "Not stored with these statistics: your name, phone, email, address, payment details, IP address or device fingerprint (our hosting provider still sees your address to deliver the page, as with any website). The random number is not linked to your account, and pages like your account, orders, cart and checkout are never recorded.",
-      "Nothing is sent if you choose \"No thanks\", if your browser sends \"Global Privacy Control\" or \"Do Not Track\", or if you do not answer.",
+      "Nothing is sent if you choose \"No thanks\" or do not answer. If your browser sends \"Global Privacy Control\" or \"Do Not Track\", we still ask, and count nothing unless you press Allow.",
       "You can change your mind at any time with \"Privacy choices\" at the bottom of every page. Choosing \"No thanks\" removes the random number from your browser and deletes what we stored under it.",
       "We keep these statistics for up to 13 months, then they are deleted automatically.",
     ]}/>

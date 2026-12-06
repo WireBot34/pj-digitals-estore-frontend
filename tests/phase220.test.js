@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CONSENT_VERSION, measuring, optedOutByBrowser, parseConsent, serializeConsent, shouldAsk } from "../src/consent.core.js";
+import { BROWSER_SIGNAL_OVERRIDES_CHOICE, CONSENT_VERSION, measuring, optedOutByBrowser, parseConsent, serializeConsent, shouldAsk } from "../src/consent.core.js";
 import { EVENT_SPECS, PRIVATE_PREFIXES, deviceOf, makeEvent, nextSession, pagePath, pushEvent, randomId, refererHost, scrubQuery, SESSION_IDLE_MS } from "../src/analytics.core.js";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
@@ -21,17 +21,20 @@ test("measuring needs: switch on, no browser opt-out, and a yes", () => {
   assert.equal(measuring({ enabled: true, stored: no }), false);
   assert.equal(measuring({ enabled: true, stored: null }), false);
   assert.equal(measuring({ enabled: false, stored: yes }), false);
-  assert.equal(measuring({ enabled: true, stored: yes, signals: { gpc: true } }), false);
-  assert.equal(measuring({ enabled: true, stored: yes, signals: { dnt: "1" } }), false);
+  // a browser signal is a general preference: an explicit Allow click still counts, nothing else does
+  assert.equal(BROWSER_SIGNAL_OVERRIDES_CHOICE, false);
+  assert.equal(measuring({ enabled: true, stored: yes, signals: { gpc: true } }), true);
+  assert.equal(measuring({ enabled: true, stored: null, signals: { gpc: true } }), false);
+  assert.equal(measuring({ enabled: true, stored: no, signals: { dnt: "1" } }), false);
   assert.equal(measuring({ enabled: true, stored: yes, signals: { dnt: "0" } }), true);
   assert.equal(measuring(), false);
 });
-test("the banner shows only for an undecided visitor whose browser has not opted out", () => {
+test("the banner shows for every undecided visitor, privacy browsers included", () => {
   assert.equal(shouldAsk({ enabled: true, stored: null }), true);
   assert.equal(shouldAsk({ enabled: true, stored: serializeConsent(false) }), false);
   assert.equal(shouldAsk({ enabled: true, stored: serializeConsent(true) }), false);
   assert.equal(shouldAsk({ enabled: false, stored: null }), false);
-  assert.equal(shouldAsk({ enabled: true, stored: null, signals: { gpc: true } }), false);
+  assert.equal(shouldAsk({ enabled: true, stored: null, signals: { gpc: true } }), true); // still asked in Brave and similar
   assert.equal(optedOutByBrowser({ dnt: "yes" }), true);
   assert.equal(optedOutByBrowser({}), false);
 });

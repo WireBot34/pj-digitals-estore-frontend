@@ -16,17 +16,22 @@ export function parseConsent(raw) {
 export const serializeConsent = (granted, now = Date.now()) => JSON.stringify({ v: CONSENT_VERSION, analytics: !!granted, at: now });
 
 /**
- * Browser signals that already say "do not track me" (Global Privacy Control, Do Not Track) count as a no:
- * nothing is measured and the banner is not shown.
+ * Browsers like Brave and Firefox can send "Global Privacy Control" or "Do Not Track" with every request. That is a general
+ * preference, not an answer to our question, so we still ask: the visitor is told about it, and nothing is counted unless
+ * they press Allow. Set this to true to make the browser signal win over an Allow click instead.
  */
+export const BROWSER_SIGNAL_OVERRIDES_CHOICE = false;
+
 export const optedOutByBrowser = ({ gpc = false, dnt = "" } = {}) => gpc === true || dnt === "1" || dnt === "yes";
 
-/** Is measuring allowed right now? */
+/** Is measuring allowed right now? Needs the admin's switch on and an explicit yes. */
 export function measuring({ enabled, stored, signals } = {}) {
-  return enabled === true && !optedOutByBrowser(signals) && parseConsent(stored).state === "granted";
+  if (enabled !== true || parseConsent(stored).state !== "granted") return false;
+  return !(BROWSER_SIGNAL_OVERRIDES_CHOICE && optedOutByBrowser(signals));
 }
 
-/** Should the banner appear? Only when analytics is on, the browser has not opted out, and the visitor has not answered. */
+/** Should the banner appear? Whenever analytics is on and the visitor has not answered (a browser signal does not hide it). */
 export function shouldAsk({ enabled, stored, signals } = {}) {
-  return enabled === true && !optedOutByBrowser(signals) && parseConsent(stored).state === "unset";
+  if (enabled !== true || parseConsent(stored).state !== "unset") return false;
+  return !(BROWSER_SIGNAL_OVERRIDES_CHOICE && optedOutByBrowser(signals));
 }
