@@ -5,8 +5,8 @@ import { api, download, imageOf, money, sized } from "../api";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { useList } from "../useList";
 import { Bars, Delta, SalesChart } from "../charts";
-import { Empty, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify } from "../ui";
-import { parseStock } from "../input.core";
+import { Empty, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify, DialogBehavior } from "../ui";
+import { adDatesError, maskTail, maskUpi, parseStock } from "../input.core";
 import { ProductModal } from "./Admin";
 import { Stock } from "./StockManager";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
@@ -147,7 +147,7 @@ function ShopOrders({ token, tell }) {
   const meta = useMeta();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
-  const { data, pagination, loading, reload } = useList("/api/shop/orders", { page, limit: 10, status }, token, tell);
+  const { data, pagination, loading, reload } = useList("/api/shop/orders", { page, limit: 10, status }, token, tell, { poll: 30000 }); // new orders appear without a refresh
   const [busyId, setBusyId] = useState("");
   const [canAssign, setCanAssign] = useState(false);
   const [dispatchInfo, setDispatchInfo] = useState(""); // why the assign button is hidden
@@ -221,7 +221,7 @@ function AssignDriverModal({ order, token, tell, close, done }) {
     try { await api(`/api/shop/orders/${order._id}/assign`, { token: await token(), method: "POST", body: { driverId: d._id } }); tell(`${d.fullName} assigned to ${order.orderNumber}.`); done(); }
     catch (e) { tell(e.message, "error"); } finally { setBusy(""); }
   };
-  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Choose a delivery partner"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <div className="flex items-start justify-between"><div><h2 className="text-xl font-extrabold">Choose a delivery partner</h2><p className="mt-1 text-xs text-slate-500">Order {order.orderNumber}. They'll be notified straight away.</p></div><button onClick={close}>✕</button></div>
     <input className="input mt-4 w-full" placeholder="Search name, phone or vehicle number" value={search} onChange={(e) => setSearch(e.target.value)}/>
     <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-600"><label className="flex items-center gap-2"><input type="checkbox" checked={onlineOnly} onChange={(e) => setOnlineOnly(e.target.checked)}/> Online only</label><label className="flex items-center gap-2"><input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)}/> Include other areas</label></div>
@@ -270,6 +270,7 @@ function AdModal({ ad, token, tell, close, done }) {
 
   const submit = async (draft) => {
     if (!f.title.trim()) { tell("Please give the ad a title.", "error"); return; }
+    { const e = adDatesError(f.startsAt, f.endsAt); if (e) { tell(e, "error"); return; } }
     if (!ad?.image && !file && !draft) { tell("Add an image before submitting for review.", "error"); return; }
     setSaving(true);
     try {
@@ -288,15 +289,15 @@ function AdModal({ ad, token, tell, close, done }) {
     } catch (e) { tell(e.message, "error"); } finally { setSaving(false); }
   };
 
-  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Advertisement"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <h2 className="text-xl font-extrabold">{ad ? "Edit advertisement" : "New advertisement"}</h2>
     <div className="mt-5 space-y-4">
-      <div><label className="label">Title *</label><input className="input mt-1 w-full" value={f.title} onChange={set("title")}/></div>
-      <div><label className="label">Description</label><textarea rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
-      <div className="grid gap-4 sm:grid-cols-2"><div><label className="label">Starts</label><input type="date" className="input mt-1 w-full" value={f.startsAt} onChange={set("startsAt")}/></div><div><label className="label">Ends</label><input type="date" className="input mt-1 w-full" value={f.endsAt} onChange={set("endsAt")}/></div></div>
+      <div><label className="label" htmlFor="so-1">Title *</label><input id="so-1" className="input mt-1 w-full" value={f.title} onChange={set("title")}/></div>
+      <div><label className="label" htmlFor="so-2">Description</label><textarea id="so-2" rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
+      <div className="grid gap-4 sm:grid-cols-2"><div><label className="label" htmlFor="so-3">Starts</label><input id="so-3" type="date" className="input mt-1 w-full" value={f.startsAt} onChange={set("startsAt")}/></div><div><label className="label" htmlFor="so-4">Ends</label><input id="so-4" type="date" className="input mt-1 w-full" value={f.endsAt} onChange={set("endsAt")}/></div></div>
       <div><label className="label">Show in (none = everywhere)</label><NameMulti kind="locations" values={locs} onChange={setLocs}/></div>
       <div><label className="label">Where should it appear?</label><div className="mt-2"><PlacementPicker value={placements} onChange={setPlacements}/></div></div>
-      <div><label className="label">Link to one of your products (optional)</label><select className="input mt-1 w-full" value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Link to my shop</option>{myProducts.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></div>
+      <div><label className="label" htmlFor="so-5">Link to one of your products (optional)</label><select id="so-5" className="input mt-1 w-full" value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Link to my shop</option>{myProducts.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></div>
       <div><label className="label">Image</label>{ad?.image && !file && <img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
         <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></div>
     </div>
@@ -351,7 +352,7 @@ function Payouts({ token, tell }) {
         {info.requests.filter((r) => r.status !== "open").slice(0, 3).map((r) => <p key={r._id} className="mt-3 text-xs text-slate-500">{day(r.createdAt)} · {r.status}{r.resolutionNote ? ` — ${r.resolutionNote}` : ""}</p>)}</div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6"><div className="flex items-center justify-between"><h3 className="font-extrabold">Where we pay you</h3>{!editAccount && <button onClick={() => { setAcct({}); setEditAccount(true); }} className="btn-secondary px-3 py-2 text-xs">{info.payoutAccount ? "Change" : "Add account"}</button>}</div>
-        {!editAccount ? (info.payoutAccount ? <div className="mt-3 text-sm text-slate-600">{info.payoutAccount.method === "upi" ? <p><b>UPI:</b> {info.payoutAccount.upiId}</p> : <><p><b>{info.payoutAccount.accountHolder}</b></p><p>{info.payoutAccount.bankName ? `${info.payoutAccount.bankName} · ` : ""}{info.payoutAccount.accountNumber} · {info.payoutAccount.ifsc}</p></>}</div> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No payout account yet — we can't send your money without one.</p>)
+        {!editAccount ? (info.payoutAccount ? <div className="mt-3 text-sm text-slate-600">{info.payoutAccount.method === "upi" ? <p><b>UPI:</b> {maskUpi(info.payoutAccount.upiId)}</p> : <><p><b>{info.payoutAccount.accountHolder}</b></p><p>{info.payoutAccount.bankName ? `${info.payoutAccount.bankName} · ` : ""}{maskTail(info.payoutAccount.accountNumber)} · {info.payoutAccount.ifsc}</p></>}</div> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No payout account yet — we can't send your money without one.</p>)
           : <form onSubmit={saveAccount} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEditAccount(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
     </div>
 
@@ -361,7 +362,7 @@ function Payouts({ token, tell }) {
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Period</th><th className="px-5 py-4">Orders</th><th className="px-5 py-4">Sales</th><th className="px-5 py-4">Commission</th><th className="px-5 py-4">Adjustment</th><th className="px-5 py-4">You get</th><th className="px-5 py-4">Status</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{list.data.map((s) => <tr key={s._id}><td className="px-5 py-4"><button onClick={() => view(s)} className="font-semibold text-indigo-600">{day(s.periodFrom)} – {day(s.periodTo)}</button></td><td className="px-5 py-4">{s.ordersCount}</td><td className="px-5 py-4">{money(s.grossSales)}</td><td className="px-5 py-4">{money(s.commission)}</td><td className="px-5 py-4">{s.adjustment ? <span title={s.adjustmentNote}>{money(s.adjustment)}</span> : "—"}</td><td className="px-5 py-4 font-bold">{money(s.netPayable)}</td>
           <td className="px-5 py-4"><Pill tone={settleTone(s.status)}>{s.status}</Pill>{s.status === "paid" && <p className="mt-1 text-xs text-slate-500">{day(s.paidAt)}{s.reference ? ` · ${s.reference}` : ""}</p>}</td></tr>)}</tbody></table></div></div>}
-    {detail && <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">Settlement details</h2><button onClick={() => setDetail(null)}>✕</button></div>
+    {detail && <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={() => setDetail(null)} label="Settlement details"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">Settlement details</h2><button onClick={() => setDetail(null)}>✕</button></div>
       <p className="mt-1 text-sm text-slate-500">{day(detail.periodFrom)} – {day(detail.periodTo)} · {detail.ordersCount} orders · <Pill tone={settleTone(detail.status)}>{detail.status}</Pill></p>
       <div className="mt-4 space-y-1 text-sm"><div className="flex justify-between"><span>Sales</span><b>{money(detail.grossSales)}</b></div><div className="flex justify-between"><span>Commission ({+(detail.commissionRate * 100).toFixed(2)}%)</span><b>− {money(detail.commission)}</b></div>{detail.adjustment ? <div className="flex justify-between"><span>Adjustment{detail.adjustmentNote ? ` (${detail.adjustmentNote})` : ""}</span><b>{money(detail.adjustment)}</b></div> : null}{detail.refundDeduction ? <div className="flex justify-between"><span>Refunds paid to customers</span><b>− {money(detail.refundDeduction)}</b></div> : null}<div className="flex justify-between border-t border-slate-100 pt-2 text-base"><span>You get</span><b>{money(detail.netPayable)}</b></div></div>
       <div className="mt-4 max-h-56 space-y-1 overflow-y-auto text-xs text-slate-600">{(detail.orders || []).map((o) => <div key={o._id} className="flex justify-between"><span>{o.orderNumber} · {day(o.deliveredAt)}</span><span>{money(o.subtotal)}{o.paymentMethod === "cod" ? " · COD" : ""}</span></div>)}</div></div></div>}
@@ -390,15 +391,15 @@ function Profile({ token, tell, shop, refreshMe }) {
   return <form onSubmit={submit} className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6">
     <h2 className="text-2xl font-extrabold">Shop profile</h2>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <div><label className="label">Shop name</label><input required className="input mt-1 w-full" value={f.name} onChange={set("name")}/></div>
-      <div><label className="label">Phone</label><input required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
-      <div><label className="label">Email</label><input type="email" className="input mt-1 w-full" value={f.email} onChange={set("email")}/></div>
+      <div><label className="label" htmlFor="so-6">Shop name</label><input id="so-6" required className="input mt-1 w-full" value={f.name} onChange={set("name")}/></div>
+      <div><label className="label" htmlFor="so-7">Phone</label><input id="so-7" required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
+      <div><label className="label" htmlFor="so-8">Email</label><input id="so-8" type="email" className="input mt-1 w-full" value={f.email} onChange={set("email")}/></div>
       <div><label className="label" htmlFor="shop-location">Location</label><NameSelect kind="locations" id="shop-location" value={f.location} onChange={(v) => setF((s) => ({ ...s, location: v }))}/></div>
-      <div className="sm:col-span-2"><label className="label">Address</label><input className="input mt-1 w-full" value={f.addressLine} onChange={set("addressLine")}/></div>
-      <div><label className="label">Landmark</label><input className="input mt-1 w-full" value={f.landmark} onChange={set("landmark")}/></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor="so-9">Address</label><input id="so-9" className="input mt-1 w-full" value={f.addressLine} onChange={set("addressLine")}/></div>
+      <div><label className="label" htmlFor="so-10">Landmark</label><input id="so-10" className="input mt-1 w-full" value={f.landmark} onChange={set("landmark")}/></div>
       <div className="sm:col-span-2"><label className="label">Hours note <span className="font-normal text-slate-500">(optional text shown on your shop page)</span></label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="Closed on Sundays"/></div>
       <HoursEditor value={sched} onChange={setSched}/>
-      <div className="sm:col-span-2"><label className="label">About</label><textarea rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor="so-11">About</label><textarea id="so-11" rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
       <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
     </div>
     <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Plus, Send } from "lucide-react";
 import { api } from "../api";
 import { useList } from "../useList";
-import { Empty, Loading, Pager, Pill, cx, prettify } from "../ui";
+import { Empty, Loading, Pager, Pill, cx, prettify, DialogBehavior } from "../ui";
 
 const CATEGORIES = ["order", "payment", "delivery", "account", "shop", "other"];
 const STATUSES = ["open", "in_progress", "resolved", "closed"];
@@ -42,12 +42,12 @@ function NewTicket({ token, tell, close, done }) {
     e.preventDefault(); setBusy(true);
     try { await api("/api/support", { token: await token(), method: "POST", body: { ...f, orderId: f.orderId || undefined } }); tell("Ticket raised. We'll reply soon."); done(); } catch (err) { tell(err.message, "error"); } finally { setBusy(false); }
   };
-  return <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4"><form onSubmit={submit} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="New support request"/><form onSubmit={submit} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <h2 className="text-lg font-extrabold">New support ticket</h2>
-    <div className="mt-4 space-y-4"><div><label className="label">Topic</label><select className="input mt-1 w-full" value={f.category} onChange={set("category")}>{CATEGORIES.map((c) => <option key={c} value={c}>{prettify(c)}</option>)}</select></div>
-      <div><label className="label">Subject *</label><input required className="input mt-1 w-full" value={f.subject} onChange={set("subject")}/></div>
-      <div><label className="label">What happened? *</label><textarea required rows="4" className="input mt-1 w-full" value={f.message} onChange={set("message")}/></div>
-      <div><label className="label">Order id (optional)</label><input className="input mt-1 w-full" value={f.orderId} onChange={set("orderId")} placeholder="Paste the order id if this is about an order"/></div></div>
+    <div className="mt-4 space-y-4"><div><label className="label" htmlFor="sp-1">Topic</label><select id="sp-1" className="input mt-1 w-full" value={f.category} onChange={set("category")}>{CATEGORIES.map((c) => <option key={c} value={c}>{prettify(c)}</option>)}</select></div>
+      <div><label className="label" htmlFor="sp-2">Subject *</label><input id="sp-2" required className="input mt-1 w-full" value={f.subject} onChange={set("subject")}/></div>
+      <div><label className="label" htmlFor="sp-3">What happened? *</label><textarea id="sp-3" required rows="4" className="input mt-1 w-full" value={f.message} onChange={set("message")}/></div>
+      <div><label className="label" htmlFor="sp-4">Order id (optional)</label><input id="sp-4" className="input mt-1 w-full" value={f.orderId} onChange={set("orderId")} placeholder="Paste the order id if this is about an order"/></div></div>
     <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form></div>;
 }
 

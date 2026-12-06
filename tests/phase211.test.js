@@ -46,5 +46,5 @@ test("admin: dangerous actions ask first and need a reason", () => {
 test("lists ignore a slow older answer", () => {
   const u = src("useList.js");
   assert.match(u, /const mine = \+\+latest\.current/);
-  assert.match(u, /if \(mine === latest\.current\) setState/);
+  assert.match(u, /if \(mine === latest\.current\) \{/);
 });

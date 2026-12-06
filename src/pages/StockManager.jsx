@@ -1,8 +1,9 @@
+import { costError } from "../input.core";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Edit3, Upload, History, Minus, Plus, ScanLine, Search, SlidersHorizontal, X } from "lucide-react";
 import { api, download, imageOf, money, sized } from "../api";
 import { useList } from "../useList";
-import { Empty, Loading, Pager, Pill, cx } from "../ui";
+import { Empty, Loading, Pager, Pill, cx, DialogBehavior } from "../ui";
 import { ScanModal, canScan } from "../scanner";
 import { ProductModal } from "./Admin";
 import { Modal } from "./admin/common";
@@ -106,6 +107,8 @@ function ReceivePanel({ token, tell, onSaved, onAddNew }) {
   const bad = batch.some((x) => !Number.isInteger(Number(x.qty)) || Number(x.qty) < 1);
 
   const save = async () => {
+    const badCost = batch.find((x) => costError(x.cost));
+    if (badCost) { tell(`${badCost.product.name}: ${costError(badCost.cost)}`, "error"); return; }
     setSaving(true);
     try {
       const r = await api("/api/shop/inventory/receive", { token: await token(), method: "POST", body: { items: batch.map((x) => ({ productId: x.product._id, quantity: Number(x.qty), costPrice: String(x.cost).trim() === "" ? undefined : Number(x.cost) })) } });
@@ -144,7 +147,7 @@ function ReceivePanel({ token, tell, onSaved, onAddNew }) {
           <td className="py-2 pr-3"><div className="flex items-center gap-1"><button type="button" className="qty" aria-label="One less" onClick={() => setQty(x.product._id, Math.max(1, (Number(x.qty) || 1) - 1))}><Minus size={14}/></button>
             <input className="input w-16 px-2 py-1 text-center" inputMode="numeric" aria-label="Quantity" value={x.qty} onChange={(e) => setQty(x.product._id, e.target.value.replace(/\D/g, ""))}/>
             <button type="button" className="qty" aria-label="One more" onClick={() => setQty(x.product._id, (Number(x.qty) || 0) + 1)}><Plus size={14}/></button></div></td>
-          <td className="py-2 pr-3"><input className="input w-24 px-2 py-1" inputMode="decimal" aria-label="Cost each" placeholder="optional" value={x.cost} onChange={(e) => setCost(x.product._id, e.target.value)}/></td>
+          <td className="py-2 pr-3"><input className="input w-24 px-2 py-1" inputMode="decimal" aria-label="Cost each" aria-invalid={costError(x.cost) ? "true" : undefined} placeholder="optional" value={x.cost} onChange={(e) => setCost(x.product._id, e.target.value)}/></td>
           <td className="py-2"><button type="button" aria-label="Remove" onClick={() => drop(x.product._id)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={16}/></button></td></tr>)}</tbody></table></div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-600">{batch.length} product{batch.length === 1 ? "" : "s"}, {units} item{units === 1 ? "" : "s"}. Cost is saved as the latest cost price.</p>
         <div className="flex gap-2"><button type="button" className="btn-secondary" onClick={() => setBatch([])}>Clear</button><button type="button" disabled={saving || bad} onClick={save} className="btn-primary">{saving ? "Saving..." : "Add to stock"}</button></div></div>
@@ -231,11 +234,11 @@ function AdjustModal({ product, onSend, close }) {
     setBusy(false);
   };
   const modes = [["damage", "Damaged / lost / expired", "Removes this many"], ["return", "Customer return", "Adds this many"], ["count", "Stock count", "Sets the exact number you counted"]];
-  return <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4"><form onSubmit={go} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Adjust stock"/><form onSubmit={go} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
     <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-extrabold">Change stock</h2><p className="mt-1 text-sm text-slate-500">{product.name} · now {product.stock}</p></div><button type="button" onClick={close} aria-label="Close"><X/></button></div>
     <div className="mt-4 space-y-2">{modes.map(([k, label, hint]) => <label key={k} className={cx("flex cursor-pointer items-start gap-3 rounded-xl border p-3", mode === k ? "border-ink bg-slate-50" : "border-slate-200")}><input type="radio" name="mode" className="mt-1" checked={mode === k} onChange={() => setMode(k)}/><span><span className="block text-sm font-bold">{label}</span><span className="block text-xs text-slate-500">{hint}</span></span></label>)}</div>
-    <div className="mt-4 grid gap-3 sm:grid-cols-2"><div><label className="label">{mode === "count" ? "Counted" : "How many"}</label><input className="input w-full" inputMode="numeric" autoFocus value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}/></div>
-      <div><label className="label">Note (optional)</label><input className="input w-full" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)}/></div></div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2"><div><label className="label" htmlFor="sm-1">{mode === "count" ? "Counted" : "How many"}</label><input id="sm-1" className="input w-full" inputMode="numeric" autoFocus value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}/></div>
+      <div><label className="label" htmlFor="sm-2">Note (optional)</label><input id="sm-2" className="input w-full" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)}/></div></div>
     <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={!valid || busy} className="btn-primary">{busy ? "Saving..." : "Save"}</button></div></form></div>;
 }
 
@@ -243,7 +246,7 @@ function AdjustModal({ product, onSend, close }) {
 function HistoryModal({ product, token, tell, close }) {
   const [page, setPage] = useState(1);
   const { data, pagination, loading } = useList("/api/shop/inventory/movements", { product: product._id, page, limit: 15 }, token, tell);
-  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Stock history"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-extrabold">Stock history</h2><p className="mt-1 text-sm text-slate-500">{product.name}</p></div><button onClick={close} aria-label="Close"><X/></button></div>
     <div className="mt-4">{loading ? <Loading/> : !data.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No changes recorded yet. From now on every sale, restock and adjustment shows up here.</p> :
       <ul className="divide-y divide-slate-100">{data.map((m) => <li key={m._id} className="flex items-center justify-between gap-3 py-3 text-sm">

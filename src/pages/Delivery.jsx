@@ -6,14 +6,14 @@ import { PayoutFields, Stat } from "./admin/common";
 import { useMeta } from "../meta";
 import { useList } from "../useList";
 import { Empty, InputSheet, Loading, Pager, Pill, cx, prettify } from "../ui";
-import { otpError, reasonError } from "../input.core";
+import { hasCoords, maskTail, maskUpi, otpError, reasonError } from "../input.core";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
 
 const TABS = [["active", "Active jobs"], ["history", "History"], ["earnings", "Earnings"], ["profile", "My profile"], ["help", "Help"]];
 const jobTone = (s) => ({ assigned: "amber", accepted: "blue", picked_up: "blue", on_the_way: "blue", delivered: "green" })[s] || "red";
 const when = (d) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 const dropLine = (d = {}) => [d.fullName, d.street, d.landmark, d.location || d.city, d.state, d.zipCode].filter(Boolean).join(", ");
-const pinned = (d) => d && Number.isFinite(Number(d.latitude)) && Number.isFinite(Number(d.longitude)) && d.latitude !== null && d.longitude !== null;
+const pinned = hasCoords;
 const mapLink = (text) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(text)}`;
 
 // what the backend lets a driver do from each state: [next status, button label, needs a reason?]
@@ -29,7 +29,13 @@ function useWakeLock(on) {
   useEffect(() => {
     if (!on || !("wakeLock" in navigator)) return undefined;
     let lock = null, done = false;
-    const get = async () => { try { lock = await navigator.wakeLock.request("screen"); } catch { /* not allowed right now */ } };
+    const get = async () => {
+      try {
+        const l = await navigator.wakeLock.request("screen");
+        if (done) { l.release?.().catch(() => {}); return; } // the screen was left while the request was pending: do not hold the lock
+        lock = l;
+      } catch { /* not allowed right now */ }
+    };
     const onVisible = () => { if (document.visibilityState === "visible" && !done) get(); };
     get();
     document.addEventListener("visibilitychange", onVisible);
@@ -192,11 +198,11 @@ function Profile({ token, tell, partner, refreshMe }) {
   return <form onSubmit={submit} className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6">
     <h2 className="text-2xl font-extrabold">My profile</h2>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <div><label className="label">Full name</label><input required className="input mt-1 w-full" value={f.fullName} onChange={set("fullName")}/></div>
-      <div><label className="label">Phone</label><input required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
-      <div><label className="label">Vehicle</label><select className="input mt-1 w-full capitalize" value={f.vehicleType} onChange={set("vehicleType")}>{vehicles.map((v) => <option key={v}>{v}</option>)}</select></div>
-      <div><label className="label">Vehicle number</label><input className="input mt-1 w-full" value={f.vehicleNumber} onChange={set("vehicleNumber")}/></div>
-      <div className="sm:col-span-2"><label className="label">Licence number</label><input className="input mt-1 w-full" value={f.licenseNumber} onChange={set("licenseNumber")}/></div>
+      <div><label className="label" htmlFor="dv-1">Full name</label><input id="dv-1" required className="input mt-1 w-full" value={f.fullName} onChange={set("fullName")}/></div>
+      <div><label className="label" htmlFor="dv-2">Phone</label><input id="dv-2" required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
+      <div><label className="label" htmlFor="dv-3">Vehicle</label><select id="dv-3" className="input mt-1 w-full capitalize" value={f.vehicleType} onChange={set("vehicleType")}>{vehicles.map((v) => <option key={v}>{v}</option>)}</select></div>
+      <div><label className="label" htmlFor="dv-4">Vehicle number</label><input id="dv-4" className="input mt-1 w-full" value={f.vehicleNumber} onChange={set("vehicleNumber")}/></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor="dv-5">Licence number</label><input id="dv-5" className="input mt-1 w-full" value={f.licenseNumber} onChange={set("licenseNumber")}/></div>
       <div className="sm:col-span-2"><label className="label">Photo</label>{partner.photo && !photo && <img src={partner.photo} className="mt-2 h-16 w-16 rounded-full object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setPhoto(e.target.files?.[0] || null)}/></div>
     </div>
     <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
@@ -223,7 +229,7 @@ function Earnings({ token, tell }) {
       <p className={cx("mt-1 font-display text-3xl font-extrabold", u.net >= 0 ? "text-emerald-700" : "text-red-700")}>{u.net >= 0 ? `We pay you ${money(u.net)}` : `You hand over ${money(-u.net)}`}</p>
       <p className="mt-2 text-sm text-slate-600">{u.deliveries} unsettled deliveries · earnings {money(u.earnings)} − cash you collected {money(u.codCollected)}</p></div>
     <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6"><div className="flex items-center justify-between"><h3 className="font-extrabold">Where we pay you</h3>{!edit && <button onClick={() => { setAcct({}); setEdit(true); }} className="btn-secondary px-3 py-2 text-xs">{d.payoutAccount ? "Change" : "Add account"}</button>}</div>
-      {!edit ? (d.payoutAccount ? <p className="mt-3 text-sm text-slate-600">{d.payoutAccount.method === "upi" ? `UPI: ${d.payoutAccount.upiId}` : `${d.payoutAccount.accountHolder} · ${d.payoutAccount.accountNumber} · ${d.payoutAccount.ifsc}`}</p> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Add a UPI id or bank account so we can pay you.</p>)
+      {!edit ? (d.payoutAccount ? <p className="mt-3 text-sm text-slate-600">{d.payoutAccount.method === "upi" ? `UPI: ${maskUpi(d.payoutAccount.upiId)}` : `${d.payoutAccount.accountHolder} · ${maskTail(d.payoutAccount.accountNumber)} · ${d.payoutAccount.ifsc}`}</p> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Add a UPI id or bank account so we can pay you.</p>)
         : <form onSubmit={save} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEdit(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
     <h3 className="mb-3 mt-8 font-extrabold">Past settlements</h3>
     {!d.settlements.length ? <Empty title="No settlements yet" detail="The store team settles your earnings and cash periodically."/> : <div className="space-y-2">{d.settlements.map((s) => <div key={s._id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm"><span>{when(s.createdAt)} · {s.deliveriesCount} deliveries{s.reference ? ` · ref ${s.reference}` : ""}</span><b className={s.net >= 0 ? "text-emerald-700" : "text-red-700"}>{s.net >= 0 ? `Paid ${money(s.net)}` : `Handed over ${money(-s.net)}`}</b></div>)}</div>}

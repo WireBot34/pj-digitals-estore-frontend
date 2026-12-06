@@ -1308,11 +1308,12 @@ export function Account({ token, signedIn, user, role, tell }) {
   const { openUserProfile } = useClerk();
   const { canInstall, install } = useInstall();
   const [addresses, setAddresses] = useState([]);
+  const [addrState, setAddrState] = useState("loading"); // "loading" | "ready" | "failed": an empty list is only "no addresses" once it has really loaded
   const [editing, setEditing] = useState(null); // null | "new" | address
   const [form, setForm] = useState({ ...blankAddress, type: "Home", isDefault: false });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const load = useCallback(async () => { if (!signedIn) return; try { const r = await api("/api/address", { token: await token() }); setAddresses(Array.isArray(r.data) ? r.data : []); } catch (e) { tell(e.message, "error"); } }, [signedIn, token, tell]);
+  const load = useCallback(async () => { if (!signedIn) return; try { const r = await api("/api/address", { token: await token() }); setAddresses(Array.isArray(r.data) ? r.data : []); setAddrState("ready"); } catch (e) { setAddrState("failed"); tell(e.message, "error"); } }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
 
   const startNew = () => { setForm({ ...blankAddress, type: "Home", isDefault: !addresses.length, fullName: user?.fullName || "", phone: normalizePhone(user?.primaryPhoneNumber?.phoneNumber) }); setErrors({}); setEditing("new"); };
@@ -1356,7 +1357,9 @@ export function Account({ token, signedIn, user, role, tell }) {
 
     <section className="mt-10">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Delivery addresses</h2>{!editing && <button onClick={startNew} className="btn-primary px-4 py-2"><Plus size={16}/> Add</button>}</div>
-      {!editing && <div className="mt-4 space-y-3">{addresses.length ? addresses.map((a) => <div key={a._id} className="rounded-xl border border-slate-200 bg-white p-4">
+      {!editing && addrState === "loading" && <div className="mt-4 space-y-3" aria-busy="true"><Skeleton className="h-24"/><Skeleton className="h-24"/></div>}
+      {!editing && addrState === "failed" && addresses.length === 0 && <ErrorState title="Could not load your addresses" onRetry={() => { setAddrState("loading"); load(); }}/>}
+      {!editing && addrState === "ready" && <div className="mt-4 space-y-3">{addresses.length ? addresses.map((a) => <div key={a._id} className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && !a.phoneMissing && <span className="font-normal text-slate-500">· {a.phone}</span>}</p><div className="mt-1 flex gap-1.5"><Pill tone="gray">{a.type}</Pill>{a.isDefault && <Pill tone="blue">default</Pill>}{a.phoneMissing && <Pill tone="amber">no mobile number</Pill>}</div>{a.phoneMissing && <FixPhone address={a} token={token} tell={tell} onSaved={load}/>}<p className="mt-2 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{!a.isDefault && <button onClick={() => makeDefault(a)} className="btn-secondary px-3 py-1.5 text-xs">Make default</button>}<button onClick={() => startEdit(a)} className="btn-secondary px-3 py-1.5 text-xs"><Edit3 size={14}/> Edit</button><a href={mapsLink(a)} target="_blank" rel="noreferrer" className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Map</a><button onClick={() => remove(a)} className="btn-secondary px-3 py-1.5 text-xs text-red-700"><Trash2 size={14}/> Delete</button></div>
       </div>) : <p className="text-sm text-slate-500">No saved addresses yet.</p>}</div>}
@@ -1470,6 +1473,13 @@ export function NotificationBell({ token }) {
     try { const r = await api("/api/notifications?limit=10", { token: await token() }); setItems(r.data || []); setUnread(r.unreadCount || 0); } catch { /* non-critical */ }
   }, [token]);
   useEffect(() => { load(); const i = setInterval(load, 60000); return () => clearInterval(i); }, [load]);
+  const button = useRef(null);
+  useEffect(() => { // Escape closes the list and puts the focus back on the bell
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const openItem = async (n) => {
     setOpen(false);
@@ -1479,7 +1489,7 @@ export function NotificationBell({ token }) {
   const readAll = async () => { try { await api("/api/notifications/read-all", { token: await token(), method: "PUT" }); load(); } catch { /* ignore */ } };
 
   return <div className="relative">
-    <button onClick={() => { setOpen(!open); if (!open) load(); }} className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-200/60" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open}><Bell size={20}/>{unread > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}</button>
+    <button ref={button} aria-haspopup="true" onClick={() => { setOpen(!open); if (!open) load(); }} className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-200/60" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open}><Bell size={20}/>{unread > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}</button>
     {open && <>
       <div className="fixed inset-0 z-40" onClick={() => setOpen(false)}/>
       <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">

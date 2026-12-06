@@ -91,7 +91,8 @@ export function PinPicker({ form, setForm, locations = [], token }) {
     catch { setNote("Search is not available right now. Pick the spot on the map instead."); }
     finally { setBusy(false); }
   };
-  const choose = (p) => { setResults(null); setOpen(true); setForm((f) => ({ ...f, latitude: p.lat, longitude: p.lng })); setPlace(p); apply(p, false); };
+  const choose = (p) => { ++seq.current; setBusy(false); setNote(""); setResults(null); // a map lookup still in flight must not overwrite this choice
+    setOpen(true); setForm((f) => ({ ...f, latitude: p.lat, longitude: p.lng })); setPlace(p); apply(p, false); };
 
   const differs = place && NAMES.some((k) => place[k] && String(form[k] || "").trim().toLowerCase() !== place[k].toLowerCase());
 
@@ -100,7 +101,7 @@ export function PinPicker({ form, setForm, locations = [], token }) {
     <div className="mt-2 flex flex-wrap gap-2">
       <button type="button" onClick={locate} disabled={busy} className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>
       <button type="button" onClick={() => setOpen((o) => !o)} className="btn-secondary px-3 py-1.5 text-xs">{open ? "Hide map" : pinned ? "Adjust on map" : "Pick on map"}</button>
-      {pinned && <button type="button" className="px-2 text-xs underline" onClick={() => { setForm((f) => ({ ...f, latitude: "", longitude: "" })); setPlace(null); }}>Remove pin</button>}
+      {pinned && <button type="button" className="px-2 text-xs underline" onClick={() => { ++seq.current; setBusy(false); setNote(""); setForm((f) => ({ ...f, latitude: "", longitude: "" })); setPlace(null); }}>Remove pin</button>}
     </div>
     {open && <div className="mt-3 space-y-3">
       <div className="flex gap-2"><input className="input min-w-0 flex-1 py-1.5" placeholder="Search a place or landmark" aria-label="Search a place" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(); } }}/><button type="button" onClick={find} disabled={busy || query.trim().length < 3} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"><Search size={14}/> Search</button></div>

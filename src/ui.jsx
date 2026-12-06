@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SignInButton } from "@clerk/clerk-react";
 import { useBrand } from "./brand";
 import { useDialog } from "./dialog";
@@ -254,4 +254,23 @@ export function InputSheet({ title, message, label, inputMode, maxLength = 200, 
         <button type="submit" disabled={busy} className={danger ? "inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" : "btn-primary"}>{busy ? "Please wait..." : confirmLabel}</button>
       </div>
     </form></div>;
+}
+
+/**
+ * Gives a hand-built modal the behaviour of a real dialog without restructuring it: put it as the first child of the
+ * dark backdrop element. Escape closes, Tab stays inside, focus goes in and back, the page behind stops scrolling,
+ * and the backdrop is announced as a dialog with `label`.
+ */
+export function DialogBehavior({ onClose, label }) {
+  const marker = useRef(null);
+  const ref = useDialog(onClose);
+  useLayoutEffect(() => {
+    const node = marker.current?.parentElement;
+    if (!node) return;
+    ref.current = node;
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-modal", "true");
+    if (label) node.setAttribute("aria-label", label);
+  }, [label]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <span ref={marker} hidden/>;
 }

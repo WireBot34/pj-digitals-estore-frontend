@@ -1,3 +1,4 @@
+import { adDatesError } from "../../input.core";
 import { NameMulti } from "../../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Edit3, ImagePlus, Plus, Trash2, Truck } from "lucide-react";
@@ -61,6 +62,7 @@ function AdForm({ ad, token, tell, close, done }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!ad && !file) { tell("Add an image for the ad.", "error"); return; }
+    { const e = adDatesError(f.startsAt, f.endsAt); if (e) { tell(e, "error"); return; } }
     setBusy(true);
     try {
       const fd = new FormData();

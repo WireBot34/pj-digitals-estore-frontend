@@ -8,6 +8,9 @@ export const emptySchedule = () => ({ enabled: false, timezone: "Asia/Kolkata", 
 export const fromShop = (s) => {
   const base = emptySchedule();
   if (!s) return base;
+  // a shop that never set hours has seven empty days: start from the usual Monday to Saturday pattern so switching hours on is not "closed all week"
+  const neverSet = !s.enabled && !(s.weekly || []).some((d) => d && d.length);
+  if (neverSet) return { ...base, timezone: s.timezone || base.timezone, holidays: (s.holidays || []).map((x) => ({ ...x, periods: x.periods?.map((p) => ({ ...p })) })), closures: (s.closures || []).map((c) => ({ ...c })) };
   return { enabled: !!s.enabled, timezone: s.timezone || base.timezone, weekly: Array.from({ length: 7 }, (_, d) => (s.weekly?.[d] || []).map((p) => ({ ...p }))), holidays: (s.holidays || []).map((h) => ({ ...h, periods: h.periods?.map((p) => ({ ...p })) })), closures: (s.closures || []).map((c) => ({ ...c })) };
 };
 

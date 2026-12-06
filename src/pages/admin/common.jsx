@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cx } from "../../ui";
 import { useDialog } from "../../dialog";
@@ -17,8 +17,15 @@ export function Modal({ title, subtitle, close, children, wide }) {
     </div></div>;
 }
 
+const CONTROLS = new Set(["input", "select", "textarea"]);
+
+/** A labelled form control. When the child is a single input, select or textarea the label is linked to it (click the label, screen readers read it). */
 export function Field({ label, hint, children, className = "" }) {
-  return <div className={className}><label className="label">{label}</label><div className="mt-1">{children}</div>{hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}</div>;
+  const auto = useId();
+  const single = React.Children.count(children) === 1 && React.isValidElement(children) && CONTROLS.has(children.type) ? children : null;
+  const id = single ? single.props.id || auto : undefined;
+  const hintId = hint && single ? `${id}-hint` : undefined;
+  return <div className={className}><label className="label" htmlFor={id}>{label}</label><div className="mt-1">{single ? React.cloneElement(single, { id, "aria-describedby": single.props["aria-describedby"] || hintId }) : children}</div>{hint && <p id={hintId} className="mt-1 text-[11px] text-slate-500">{hint}</p>}</div>;
 }
 
 export function Seg({ options, value, onChange }) {
