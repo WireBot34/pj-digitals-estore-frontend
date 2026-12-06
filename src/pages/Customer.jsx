@@ -1,3 +1,4 @@
+import { track } from "../analytics";
 import { NameBrowser, NameSelect } from "../NamePicker";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -299,7 +300,7 @@ export function Shop({ tell }) {
     let live = true;
     setLoading(true); setFailed(false);
     api("/api/products" + qs({ page, limit: 12, search: sp.get("search"), category, sort, location, shop, minPrice, maxPrice, inStock, assured }))
-      .then((r) => { if (live) { setProducts(r.data || []); setPagination(r.pagination); } })
+      .then((r) => { if (live) { setProducts(r.data || []); setPagination(r.pagination); if (sp.get("search") && !shop) track("search", { q: sp.get("search"), results: r.pagination?.total ?? (r.data || []).length, category }); } })
       .catch((e) => { if (live) { setFailed(true); tell(e.message, "error"); } })
       .finally(() => live && setLoading(false));
     return () => { live = false; };
@@ -567,6 +568,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
   const loadProduct = useCallback(() => { setFailed(false); return api(`/api/products/${id}`).then((r) => setP(r.data)).catch((e) => { setFailed(true); tell(e.message, "error"); }).finally(() => setLoading(false)); }, [id, tell]);
   useEffect(() => { setLoading(true); setShot(0); setQty(1); setSize(""); setAdded(false); loadProduct(); }, [loadProduct]);
   useEffect(() => { if (p?._id === id) recentlyViewed.add(p); }, [p, id]);
+  useEffect(() => { if (p?._id && p._id === id) track("product_view", { id: p._id, name: p.name, category: p.category, price: p.price }); }, [p?._id, id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!signedIn) { setWished(false); return; }
     token().then((t) => api("/api/wishlist", { token: t })).then((r) => setWished((r.data || []).some((x) => x._id === id))).catch(() => {});
@@ -598,6 +600,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
         await api("/api/cart/add", { token: await token(), method: "POST", body: { productId: p._id, quantity: qty, size: size || undefined } });
       }
       await refreshCartCount();
+      track("add_to_cart", { id: p._id, name: p.name, category: p.category, price: p.price, qty });
       setAdded(true); window.setTimeout(() => setAdded(false), 2500);
       tell(signedIn ? "Added to cart." : "Added to cart. Sign in at checkout to order.", "success", toCart);
     } catch (e) { tell(e.message, "error"); }
@@ -926,6 +929,10 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
     } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); }
   }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
+  const startedCheckout = useRef(false);
+  useEffect(() => { // one "started checkout" per visit to this page, once the cart has loaded
+    if (!loading && !startedCheckout.current && cart?.items?.length) { startedCheckout.current = true; track("begin_checkout", { items: cart.items.length, value: Number(cart.totalAmount) || 0 }); }
+  }, [loading, cart]);
   // the delivery fee depends on the chosen address's area, so ask the server again when it changes
   const quoted = useRef("");
   const area = addressId ? "" : String(form.location || ""); // for a new address, the area they pick decides the fee
@@ -1004,6 +1011,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
           return;
         }
       }
+      track("purchase", { value: placed.summary?.totalAmount ?? (placed.data || []).reduce((n, o) => n + (Number(o.totalAmount) || 0), 0), items: cart?.items?.length || 0, method: payment });
       navigate("/order-success", { state: { orders: placed.data || [], summary: placed.summary || null, method: payment, paid } });
     } catch (err) {
       tell(err.message, "error");

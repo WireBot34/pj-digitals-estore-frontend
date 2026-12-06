@@ -1,3 +1,4 @@
+import { AnalyticsTracker, ConsentBanner, PrivacyChoicesLink } from "./ConsentBanner";
 import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useAuth, useClerk, useUser, SignInButton, SignUpButton, UserButton } from "@clerk/clerk-react";
@@ -241,6 +242,8 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
   return <div className="flex min-h-screen flex-col bg-paper">
     <ScrollManager/>
     <PrivatePagesGuard/>
+    <AnalyticsTracker/>
+    <ConsentBanner/>
     <FestivalFx season={season} override={meta.theme?.fx} intensity={meta.theme?.intensity}/>
     {previewOf() && <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-1.5 text-xs font-semibold text-amber-950 sm:text-sm">Previewing "{previewOf()}" on this device only. <button type="button" onClick={stopPreview} className="underline">Stop preview</button></div>}
     {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{greetingFor(season, meta.theme)}</div>}
@@ -298,9 +301,9 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           <Route path="*" element={<NotFound/>}/>
         </Routes>
       </div>
-      <footer className="border-t border-slate-200 md:hidden"><div className="flex flex-wrap gap-x-4 gap-y-2 px-4 py-5 text-xs text-slate-500">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}</div></footer>
+      <footer className="border-t border-slate-200 md:hidden"><div className="flex flex-wrap gap-x-4 gap-y-2 px-4 py-5 text-xs text-slate-500">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}<PrivacyChoicesLink className="hover:text-slate-900"/></div></footer>
     </div>
-    <footer className="no-print hidden border-t border-slate-200 md:block"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-8 text-sm text-slate-500"><span>© {new Date().getFullYear()} {brand.name}</span><span className="flex flex-wrap gap-x-6 gap-y-2">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}<Link to="/partner" className="hover:text-slate-900">Sell on {brand.name}</Link></span></div></footer>
+    <footer className="no-print hidden border-t border-slate-200 md:block"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-8 text-sm text-slate-500"><span>© {new Date().getFullYear()} {brand.name}</span><span className="flex flex-wrap gap-x-6 gap-y-2">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}<PrivacyChoicesLink className="hover:text-slate-900"/><Link to="/partner" className="hover:text-slate-900">Sell on {brand.name}</Link></span></div></footer>
     <TabBar signedIn={signedIn} cartCount={cartCount}/>
   </div>;
 }

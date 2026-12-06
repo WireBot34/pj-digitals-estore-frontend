@@ -16,6 +16,7 @@ import { LocationsAdmin } from "./admin/locations";
 import { RefundsAdmin } from "./admin/refunds";
 import { CouponsAdmin } from "./admin/coupons";
 import { InsightsAdmin } from "./admin/insights";
+import { AnalyticsAdmin } from "./admin/analytics";
 import { FeedAdmin } from "./admin/feed";
 import { SupportPanel } from "./SupportPanel";
 import { ShopOwnerWorkspace } from "./ShopOwner";
@@ -38,7 +39,7 @@ export function AdminShell({ token, user, signOut, tell }) {
   const [mobile, setMobile] = useState(false);
   const meta = useMeta();
   const [acting, setActing] = useState(null); // { kind: "shop" | "driver", entity }
-  const nav = [["overview", "Overview", LayoutDashboard], ["products", "Products", Package], ["categories", "Categories", Tags], ["locations", "Locations", MapPin], ["orders", "Orders", ClipboardList], ["deliveries", "Deliveries", Truck], ["shops", "Shops", Store], ["drivers", "Delivery partners", UserCog], ["users", "Users", Users], ["ads", "Advertisements", Megaphone], ["payouts", "Payouts", Banknote], ["refunds", "Refunds", CreditCard], ["coupons", "Coupons", Ticket], ["insights", "Insights", BarChart3], ["feed", "Google feed", Megaphone], ["support", "Support", LifeBuoy], ["activity", "Activity log", History], ["settings", "Settings", Settings]];
+  const nav = [["overview", "Overview", LayoutDashboard], ["products", "Products", Package], ["categories", "Categories", Tags], ["locations", "Locations", MapPin], ["orders", "Orders", ClipboardList], ["deliveries", "Deliveries", Truck], ["shops", "Shops", Store], ["drivers", "Delivery partners", UserCog], ["users", "Users", Users], ["ads", "Advertisements", Megaphone], ["payouts", "Payouts", Banknote], ["refunds", "Refunds", CreditCard], ["coupons", "Coupons", Ticket], ["insights", "Insights", BarChart3], ["analytics", "Visitor analytics", Search], ["feed", "Google feed", Megaphone], ["support", "Support", LifeBuoy], ["activity", "Activity log", History], ["settings", "Settings", Settings]];
   const [tick, setTick] = useState(0); // bump to reload the open section
 
   // "Manage as": the admin runs the real shop / driver workspace, with the backend acting as that account
@@ -77,6 +78,7 @@ export function AdminShell({ token, user, signOut, tell }) {
         {section === "refunds" && <RefundsAdmin key={tick} token={token} tell={tell}/>}
         {section === "coupons" && <CouponsAdmin key={tick} token={token} tell={tell}/>}
         {section === "insights" && <InsightsAdmin key={tick} token={token} tell={tell}/>}
+        {section === "analytics" && <AnalyticsAdmin key={tick} token={token} tell={tell} goSettings={() => setSection("settings")}/>}
         {section === "feed" && <FeedAdmin key={tick} token={token} tell={tell}/>}
         {section === "orders" && <Orders key={tick} token={token} tell={tell}/>}
         {section === "deliveries" && <DeliveriesAdmin key={tick} token={token} tell={tell} manageDriver={manageDriver}/>}
