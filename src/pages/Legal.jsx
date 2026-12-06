@@ -115,7 +115,7 @@ function Shipping() {
   const meta = useMeta();
   return <>
     <H>Where we deliver</H>
-    <P>We deliver in {areasText(meta.locations)}. Choose your area when you add an address. Orders for places outside these areas cannot be accepted.</P>
+    <P>We deliver in {areasText(meta.locations, 4, meta.locationsTotal)}. Choose your area when you add an address. Orders for places outside these areas cannot be accepted.</P>
     <H>How</H>
     <P>Orders are delivered by delivery partners from your area, from the shop to your door. Items from different shops arrive as separate deliveries, each with its own tracking on the <Link className="font-semibold text-brand-700 underline" to="/orders">My orders</Link> page.</P>
     <H>How long</H>

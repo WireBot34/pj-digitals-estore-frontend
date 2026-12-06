@@ -1,3 +1,4 @@
+import { NameMulti, NameSelect } from "../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Edit3, ImagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { api, download, imageOf, money, sized } from "../api";
@@ -293,7 +294,7 @@ function AdModal({ ad, token, tell, close, done }) {
       <div><label className="label">Title *</label><input className="input mt-1 w-full" value={f.title} onChange={set("title")}/></div>
       <div><label className="label">Description</label><textarea rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
       <div className="grid gap-4 sm:grid-cols-2"><div><label className="label">Starts</label><input type="date" className="input mt-1 w-full" value={f.startsAt} onChange={set("startsAt")}/></div><div><label className="label">Ends</label><input type="date" className="input mt-1 w-full" value={f.endsAt} onChange={set("endsAt")}/></div></div>
-      <div><label className="label">Show in (none = everywhere)</label><div className="mt-2 flex flex-wrap gap-2">{meta.locations.map((l) => <button type="button" key={l} onClick={() => setLocs((c) => c.includes(l) ? c.filter((x) => x !== l) : [...c, l])} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", locs.includes(l) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{l}</button>)}</div></div>
+      <div><label className="label">Show in (none = everywhere)</label><NameMulti kind="locations" values={locs} onChange={setLocs}/></div>
       <div><label className="label">Where should it appear?</label><div className="mt-2"><PlacementPicker value={placements} onChange={setPlacements}/></div></div>
       <div><label className="label">Link to one of your products (optional)</label><select className="input mt-1 w-full" value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Link to my shop</option>{myProducts.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></div>
       <div><label className="label">Image</label>{ad?.image && !file && <img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
@@ -392,7 +393,7 @@ function Profile({ token, tell, shop, refreshMe }) {
       <div><label className="label">Shop name</label><input required className="input mt-1 w-full" value={f.name} onChange={set("name")}/></div>
       <div><label className="label">Phone</label><input required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
       <div><label className="label">Email</label><input type="email" className="input mt-1 w-full" value={f.email} onChange={set("email")}/></div>
-      <div><label className="label">Location</label><select className="input mt-1 w-full" value={f.location} onChange={set("location")}>{meta.locations.map((l) => <option key={l}>{l}</option>)}</select></div>
+      <div><label className="label" htmlFor="shop-location">Location</label><NameSelect kind="locations" id="shop-location" value={f.location} onChange={(v) => setF((s) => ({ ...s, location: v }))}/></div>
       <div className="sm:col-span-2"><label className="label">Address</label><input className="input mt-1 w-full" value={f.addressLine} onChange={set("addressLine")}/></div>
       <div><label className="label">Landmark</label><input className="input mt-1 w-full" value={f.landmark} onChange={set("landmark")}/></div>
       <div className="sm:col-span-2"><label className="label">Hours note <span className="font-normal text-slate-500">(optional text shown on your shop page)</span></label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="Closed on Sundays"/></div>

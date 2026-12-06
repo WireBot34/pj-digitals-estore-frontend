@@ -1,3 +1,4 @@
+import { NameMulti } from "../../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Edit3, ImagePlus, Plus, Trash2, Truck } from "lucide-react";
 import { api, money, qs } from "../../api";
@@ -86,7 +87,7 @@ function AdForm({ ad, token, tell, close, done }) {
       <Field label="Links to product id (optional)" hint="Empty = links to the shop"><input className="input w-full" value={f.product} onChange={set("product")}/></Field>
     </div>
     <Field label="Where should it appear?"><PlacementPicker value={placements} onChange={setPlacements}/></Field>
-    <Field label="Locations (none = everywhere)"><div className="flex flex-wrap gap-2">{meta.locations.map((l) => <button type="button" key={l} onClick={() => setLocs((c) => c.includes(l) ? c.filter((x) => x !== l) : [...c, l])} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", locs.includes(l) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{l}</button>)}</div></Field>
+    <Field label="Locations (none = everywhere)"><NameMulti kind="locations" values={locs} onChange={setLocs}/></Field>
     <Field label="Image">{ad?.image && !file && <img src={ad.image} className="mb-2 h-24 rounded-lg object-cover" alt=""/>}<label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></Field>
     <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : ad ? "Save changes" : "Create ad"}</button></div></form></Modal>;
 }

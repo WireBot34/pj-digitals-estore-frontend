@@ -1,3 +1,4 @@
+import { NameBrowser, NameSelect } from "../NamePicker";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SignInButton, useClerk } from "@clerk/clerk-react";
@@ -47,6 +48,7 @@ export function Home() {
   const [shops, setShops] = useState([]);
   const [q, setQ] = useState("");
   const [typing, setTyping] = useState(false); // true while the search box is being used: the hint stops moving
+  const [browse, setBrowse] = useState(null); // "categories" | "locations": the full searchable list
   useEffect(() => {
     // each row loads on its own, so one slow or failing request never blanks the page
     api("/api/products" + qs({ featured: "true", limit: 8 })).then((r) => setFeatured(r.data || [])).catch(() => {});
@@ -92,6 +94,7 @@ export function Home() {
   </section>;
 
   return <main>
+    {browse && <NameBrowser kind={browse} title={browse === "categories" ? "All categories" : "Areas we deliver to"} hrefFor={(n) => (browse === "categories" ? `/shop?category=${encodeURIComponent(n)}` : `/shops?location=${encodeURIComponent(n)}`)} close={() => setBrowse(null)}/>}
     <section className="border-b border-slate-200">
       <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-10 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-12 lg:gap-12">
         <div className={tiles.length === 3 ? "lg:col-span-6" : "lg:col-span-12"}>
@@ -106,16 +109,16 @@ export function Home() {
           </form>
           <p className="mt-4 text-sm leading-6 text-slate-600" data-testid="delivering">
             <Truck size={16} className="mr-1.5 inline text-brand-700" style={{ verticalAlign: "-3px" }}/>Delivering in{" "}
-            {(() => { const { shown, hidden } = topN(meta.locations, 4); return <>
+            {(() => { const { shown, hidden } = topN(meta.locations, 4, meta.locationsTotal); return <>
               {shown.map((l, i) => <React.Fragment key={l}>{i > 0 && (i === shown.length - 1 && !hidden ? " and " : ", ")}<Link to={`/shops?location=${encodeURIComponent(l)}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-brand-600">{l}</Link></React.Fragment>)}
-              {hidden > 0 && <>{" and "}<Link to="/shops" className="font-semibold text-brand-700 underline underline-offset-2">{hidden} more area{hidden === 1 ? "" : "s"}</Link></>}.
+              {hidden > 0 && <>{" and "}<button type="button" onClick={() => setBrowse("locations")} className="font-semibold text-brand-700 underline underline-offset-2">{hidden} more area{hidden === 1 ? "" : "s"}</button></>}.
             </>; })()}
             {meta.cashOnDelivery && " Pay cash when it arrives."}
           </p>
           <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-            {(() => { const { shown, hidden } = topN(meta.categories, 10); return <>
-              {shown.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700">{c}</Link>)}
-              {hidden > 0 && <Link to="/shop" className="shrink-0 rounded-full border border-brand-600 bg-white px-3.5 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">All categories ({hidden} more)</Link>}
+            {(() => { const { shown, hidden } = topN(meta.categories, 10, meta.categoriesTotal); return <>
+              {shown.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700">{c}{(meta.newCategories || []).includes(c) && <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">New</span>}</Link>)}
+              {hidden > 0 && <button type="button" onClick={() => setBrowse("categories")} className="shrink-0 rounded-full border border-brand-600 bg-white px-3.5 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">All categories ({hidden} more)</button>}
             </>; })()}
           </div>
         </div>
@@ -217,7 +220,7 @@ function FilterSheet({ open, close, values, apply, areas, hideArea }) {
         <div><label className="label" htmlFor="f-sort">Sort by</label>
           <select id="f-sort" className="input mt-1 w-full" value={v.sort} onChange={set("sort")}><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="rating">Top rated</option><option value="name">Name</option></select></div>
         {!hideArea && <div><label className="label" htmlFor="f-area">Delivery area</label>
-          <select id="f-area" className="input mt-1 w-full" value={v.location} onChange={set("location")}><option value="">All areas</option>{areas.map((l) => <option key={l}>{l}</option>)}</select></div>}
+          <NameSelect kind="locations" id="f-area" className="input mt-1 w-full" value={v.location} emptyLabel="All areas" onChange={(x) => setV({ ...v, location: x })}/></div>}
         <div><span className="label">Price (₹)</span>
           <div className="mt-1 flex items-center gap-2"><input aria-label="Minimum price" className="input w-full" inputMode="numeric" placeholder="Min" value={v.minPrice} onChange={(e) => setV({ ...v, minPrice: e.target.value.replace(/\D/g, "") })}/><span className="text-slate-500">to</span><input aria-label="Maximum price" className="input w-full" inputMode="numeric" placeholder="Max" value={v.maxPrice} onChange={(e) => setV({ ...v, maxPrice: e.target.value.replace(/\D/g, "") })}/></div></div>
         <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={v.inStock === "true"} onChange={(e) => setV({ ...v, inStock: e.target.checked ? "true" : "" })}/> Show only items in stock</label>
@@ -230,6 +233,7 @@ function FilterSheet({ open, close, values, apply, areas, hideArea }) {
 
 export function Shop({ tell }) {
   const meta = useMeta();
+  const [browseCat, setBrowseCat] = useState(false);
   const [sp, setSp] = useSearchParams();
   const category = sp.get("category") || "";
   const sort = sp.get("sort") || "newest";
@@ -351,11 +355,14 @@ export function Shop({ tell }) {
         </div>
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-1 lg:px-0">
           <button onClick={() => setParam("category", "")} className={chip(!category)}>All</button>
-          {meta.categories.map((c) => <button key={c} onClick={() => setParam("category", c)} className={chip(category === c)}>{c}</button>)}
+          {topN(meta.categories, 12, meta.categoriesTotal).shown.map((c) => <button key={c} onClick={() => setParam("category", c)} className={chip(category === c)}>{c}</button>)}
+          {category && !topN(meta.categories, 12).shown.includes(category) && <button onClick={() => setParam("category", category)} className={chip(true)}>{category}</button>}
+          {topN(meta.categories, 12, meta.categoriesTotal).hidden > 0 && <button onClick={() => setBrowseCat(true)} className="shrink-0 rounded-full border border-brand-600 bg-white px-3.5 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">More ({topN(meta.categories, 12, meta.categoriesTotal).hidden})</button>}
         </div>
       </div>
     </div>
 
+    {browseCat && <NameBrowser kind="categories" title="All categories" onPick={(n) => setParam("category", n)} close={() => setBrowseCat(false)}/>}
     <FilterSheet open={sheet} close={() => setSheet(false)} hideArea={Boolean(shop)} areas={meta.locations} values={{ sort, location, minPrice, maxPrice, inStock, assured }} apply={(v) => { setParams({ sort: v.sort === "newest" ? "" : v.sort, location: v.location, minPrice: v.minPrice, maxPrice: v.maxPrice, inStock: v.inStock, assured: v.assured }); setSheet(false); }}/>
 
     {(activeFilters.length > 0 || shop) && <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -644,7 +651,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
         <p className={cx("mt-2 text-sm font-medium", p.stock > 0 ? (p.stock <= 5 ? "text-amber-700" : "text-brand-700") : "text-red-700")}>{p.stock > 0 ? (p.stock <= 5 ? `Only ${p.stock} left` : "In stock") : "Currently out of stock"}</p>
 
         <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
-          <li className="flex items-center gap-2"><Truck size={16} className="text-brand-700"/>Delivered in {areasText(meta.locations)}. Delivery fee is shown on your order slip.</li>
+          <li className="flex items-center gap-2"><Truck size={16} className="text-brand-700"/>Delivered in {areasText(meta.locations, 4, meta.locationsTotal)}. Delivery fee is shown on your order slip.</li>
           {meta.cashOnDelivery && <li className="flex items-center gap-2"><ShoppingBag size={16} className="text-brand-700"/>Pay on delivery available</li>}
           <li className="flex items-center gap-2"><RotateCcw size={16} className="text-brand-700"/><span>Damaged or wrong item? Tell us within {BUSINESS.returnWindowHours} hours. <Link to="/legal/refunds" className="font-medium underline">Returns policy</Link></span></li>
         </ul>
@@ -871,7 +878,7 @@ export function AddressFields({ form, setForm, locations, errors = {}, token }) 
     <div><label className="label" htmlFor="a-name">Recipient name</label><input id="a-name" className={cls("fullName")} autoComplete="name" value={form.fullName} onChange={set("fullName")} {...bad("fullName")}/><Err k="fullName"/></div>
     <div><label className="label" htmlFor="a-phone">Mobile number</label><PhoneField id="a-phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} invalid={!!errors.phone} describedBy={errors.phone ? "err-phone" : undefined}/><Err k="phone"/></div>
     <div className="sm:col-span-2"><label className="label" htmlFor="a-street">Street address</label><input id="a-street" className={cls("street")} autoComplete="street-address" value={form.street} onChange={set("street")} {...bad("street")}/><Err k="street"/></div>
-    <div><label className="label" htmlFor="a-area">Delivery area</label><select id="a-area" className={cls("location")} value={form.location} onChange={set("location")} {...bad("location")}><option value="">Select area</option>{locations.map((l) => <option key={l}>{l}</option>)}</select><Err k="location"/></div>
+    <div><label className="label" htmlFor="a-area">Delivery area</label><NameSelect kind="locations" id="a-area" className={cls("location")} value={form.location} emptyLabel="Select area" onChange={(v) => setForm({ ...form, location: v })} invalid={!!errors.location} describedBy={errors.location ? "err-location" : undefined}/><Err k="location"/></div>
     <div><label className="label" htmlFor="a-landmark">Landmark (optional)</label><input id="a-landmark" className="input mt-1 w-full" value={form.landmark} onChange={set("landmark")}/></div>
     <div><label className="label" htmlFor="a-city">City or town</label><input id="a-city" className={cls("city")} value={form.city} onChange={set("city")} {...bad("city")}/><Err k="city"/></div>
     <div><label className="label" htmlFor="a-state">State</label><input id="a-state" className={cls("state")} value={form.state} onChange={set("state")} {...bad("state")}/><Err k="state"/></div>
@@ -1140,7 +1147,7 @@ export function OrderSuccess() {
       <ol className="mt-3 space-y-3 text-sm">
         {[["The shop accepts and packs your order.", Store], ["A delivery partner picks it up and brings it to you.", Truck], [cod ? "You pay the delivery partner in cash." : "Your delivery arrives. Check it before you accept.", ShoppingBag]].map(([t, Icon], i) => <li key={i} className="flex items-start gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"><Icon size={15}/></span><span className="pt-0.5">{t}</span></li>)}
       </ol>
-      <p className="mt-4 text-xs text-slate-500">We deliver in {areasText(meta.locations)}. You will see each step on the Orders page.</p>
+      <p className="mt-4 text-xs text-slate-500">We deliver in {areasText(meta.locations, 4, meta.locationsTotal)}. You will see each step on the Orders page.</p>
     </section>
 
     <div className="no-print mt-6 flex flex-col gap-2 sm:flex-row">
@@ -1384,6 +1391,7 @@ export function Shops({ tell }) {
   usePageTitle("Shops");
   const meta = useMeta();
   const [sp, setSp] = useSearchParams();
+  const [browseLoc, setBrowseLoc] = useState(false);
   const location = sp.get("location") || "";
   const [search, setSearch] = useState("");
   const [shops, setShops] = useState([]);
@@ -1399,6 +1407,7 @@ export function Shops({ tell }) {
     return () => { live = false; clearTimeout(t); };
   }, [location, search, tell, retry]);
   return <Page>
+    {browseLoc && <NameBrowser kind="locations" title="Areas we deliver to" onPick={(n) => setSp({ location: n }, { replace: true })} close={() => setBrowseLoc(false)}/>}
     <AdStrip placement="shops" className="mb-8"/>
     <PageTitle sub={`Every product on ${brand.name} comes from one of these shops.`}>Shops</PageTitle>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -1406,7 +1415,7 @@ export function Shops({ tell }) {
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <button onClick={() => setSp({}, { replace: true })} className={chip(!location)}>All areas</button>
         {topN(meta.locations, 8).shown.map((l) => <button key={l} onClick={() => setSp({ location: l }, { replace: true })} className={chip(location === l)}>{l}</button>)}
-        {topN(meta.locations, 8).hidden > 0 && <select aria-label="More areas" value={meta.locations.slice(8).includes(location) ? location : ""} onChange={(e) => e.target.value && setSp({ location: e.target.value }, { replace: true })} className={cx("shrink-0 rounded-full border bg-white py-1.5 pl-3 pr-8 text-sm font-medium", meta.locations.slice(8).includes(location) ? "border-brand-600 text-brand-700" : "border-slate-300 text-slate-700")}><option value="">More areas ({topN(meta.locations, 8).hidden})</option>{meta.locations.slice(8).map((l) => <option key={l} value={l}>{l}</option>)}</select>}
+        {topN(meta.locations, 8, meta.locationsTotal).hidden > 0 && <button onClick={() => setBrowseLoc(true)} className={cx("shrink-0 rounded-full border bg-white px-3.5 py-1.5 text-sm font-medium", location && !topN(meta.locations, 8).shown.includes(location) ? "border-brand-600 text-brand-700" : "border-slate-300 text-slate-700")}>{location && !topN(meta.locations, 8).shown.includes(location) ? location : `More areas (${topN(meta.locations, 8, meta.locationsTotal).hidden})`}</button>}
       </div>
     </div>
     <div className="mt-6">

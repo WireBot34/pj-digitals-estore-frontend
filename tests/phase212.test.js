@@ -46,8 +46,8 @@ test("cart: lines wait for their own change, below 1 removes with Undo, a failed
 });
 test("home and other pages no longer list every area or category", () => {
   const s = src("pages/Customer.jsx");
-  assert.match(s, /topN\(meta\.locations, 4\)/);
-  assert.match(s, /topN\(meta\.categories, 10\)/);
+  assert.match(s, /topN\(meta\.locations, 4, meta\.locationsTotal\)/);
+  assert.match(s, /topN\(meta\.categories, 10, meta\.categoriesTotal\)/);
   assert.ok(!/meta\.locations\.join/.test(s) && !/meta\.locations\.join/.test(src("pages/Legal.jsx")));
 });
 test("faint text is gone: no text-slate-400 left, and + / - buttons are 40px", () => {

@@ -1,3 +1,4 @@
+import { NameMulti, NameSelect } from "../../NamePicker";
 import React, { useState } from "react";
 import { HoursEditor } from "../../HoursEditor";
 import { closuresForEditor, fromShop, toPayload } from "../../hours.core";
@@ -108,7 +109,7 @@ function ShopModal({ shop, token, tell, close, done }) {
         <Field label="Shop name *"><input required className="input w-full" value={f.name} onChange={set("name")}/></Field>
         <Field label="Phone *"><input required className="input w-full" value={f.phone} onChange={set("phone")}/></Field>
         <Field label="Shop contact email"><input className="input w-full" value={f.email} onChange={set("email")}/></Field>
-        <Field label="Location *"><select className="input w-full" value={f.location} onChange={set("location")}>{meta.locations.map((l) => <option key={l}>{l}</option>)}</select></Field>
+        <Field label="Location *"><NameSelect kind="locations" className="input w-full" value={f.location} onChange={(v) => setF((s) => ({ ...s, location: v }))}/></Field>
         <Field label="Address"><input className="input w-full" value={f.addressLine} onChange={set("addressLine")}/></Field>
         <Field label="Landmark"><input className="input w-full" value={f.landmark} onChange={set("landmark")}/></Field>
         <Field label="Opening hours"><input className="input w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="9 AM – 9 PM"/></Field>
@@ -188,7 +189,7 @@ function DriverModal({ driver, token, tell, close, done }) {
         <Field label="Licence number"><input className="input w-full" value={f.licenseNumber} onChange={set("licenseNumber")}/></Field>
         <Field label="Photo"><label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{photo ? photo.name : "Choose image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] || null)}/></label></Field>
       </div>
-      <Field label="Service areas"><div className="flex flex-wrap gap-2">{meta.locations.map((l) => <button type="button" key={l} onClick={() => setLocs((c) => c.includes(l) ? c.filter((x) => x !== l) : [...c, l])} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", locs.includes(l) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{l}</button>)}</div></Field>
+      <Field label="Service areas"><NameMulti kind="locations" values={locs} onChange={setLocs}/></Field>
       <div><p className="label mb-2">Payout account</p><PayoutFields f={{ ...pay }} set={setP}/></div>
       <Field label="Internal notes"><textarea rows="2" className="input w-full" value={f.adminNotes} onChange={set("adminNotes")}/></Field>
       <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : driver ? "Save changes" : "Add driver"}</button></div>

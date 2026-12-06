@@ -1,3 +1,4 @@
+import { NameMulti } from "../../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, Edit3, History, Plus, Search, Trash2, X } from "lucide-react";
 import { useMeta } from "../../meta";
@@ -101,11 +102,10 @@ function RulePicker({ form, setForm, categories, token }) {
     if (q.trim().length < 2) return;
     try { setFound(((await api(`/api/products?search=${encodeURIComponent(q.trim())}&limit=8`)).data || []).filter((p) => !form.products?.some((x) => x._id === p._id))); } catch { setFound([]); }
   };
-  const toggleCat = (c) => setForm((f) => ({ ...f, categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c] }));
   return <fieldset className="sm:col-span-2 rounded-xl border border-slate-200 p-4">
     <legend className="px-1 text-sm font-semibold">Limit it (optional)</legend>
     <p className="text-xs text-slate-500">Leave everything empty and the coupon works on the whole cart for any customer. The discount, and the minimum cart, count only the items it applies to.</p>
-    {categories.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-slate-600">Only these categories</p><div className="mt-1 flex flex-wrap gap-2">{categories.map((c) => <button type="button" key={c} onClick={() => toggleCat(c)} aria-pressed={form.categories.includes(c)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${form.categories.includes(c) ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-200 text-slate-600"}`}>{c}</button>)}</div></div>}
+    {categories.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-slate-600">Only these categories</p><div className="mt-1"><NameMulti kind="categories" values={form.categories} onChange={(v) => setForm((f) => ({ ...f, categories: v }))}/></div></div>}
     <div className="mt-3"><p className="text-xs font-semibold text-slate-600">Only these products</p>
       <div className="mt-1 flex flex-wrap gap-2">{(form.products || []).map((p) => <span key={p._id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs">{p.name}<button type="button" aria-label={`Remove ${p.name}`} onClick={() => setForm((f) => ({ ...f, products: f.products.filter((x) => x._id !== p._id) }))}><X size={12}/></button></span>)}</div>
       <div className="mt-2 flex gap-2"><input className="input min-w-0 flex-1 py-1.5 text-sm" placeholder="Search a product by name" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(); } }}/><button type="button" onClick={search} className="btn-secondary px-3 py-1.5 text-xs"><Search size={14}/> Search</button></div>

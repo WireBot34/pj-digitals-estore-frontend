@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { UserButton } from "@clerk/clerk-react";
 import { ArrowRight, Banknote, BarChart3, ClipboardList, CreditCard, Edit3, History, ImagePlus, LayoutDashboard, ScanLine, LifeBuoy, LogOut, Megaphone, MapPin, Menu, Package, Plus, RefreshCw, Search, Settings, Store, Tags, Ticket, Trash2, Truck, UserCog, Users, X } from "lucide-react";
 import { api, imageOf, money, qs, setActAs, sized } from "../api";
+import { NameSelect } from "../NamePicker";
 import { useMeta, statusLabel } from "../meta";
 import { useBrand } from "../brand";
 import { Empty, Loading, Pager, Pill, cx, orderTone, payTone, prettify } from "../ui";
@@ -227,7 +228,7 @@ export function ProductModal({ product, token, close, save, tell, owner = false,
       <div><label className="label">Your SKU / item code</label><input className="input w-full" name="sku" value={form.sku} onChange={change}/></div>
       {owner && <div><label className="label">Cost price (₹) <span className="font-normal text-slate-500">— private, only you see it</span></label><input className="input w-full" type="number" min="0" step="0.01" name="costPrice" value={form.costPrice} onChange={change}/>{margin && <p className={cx("mt-1 text-xs font-semibold", margin.amount < 0 ? "text-red-600" : "text-emerald-700")}>{margin.amount < 0 ? "Selling below cost: " : "Profit per piece: "}{money(Math.abs(margin.amount))} ({margin.pct.toFixed(0)}%)</p>}</div>}
       <div><label className="label">Stock</label><input className="input w-full" type="number" min="0" name="stock" required value={form.stock} onChange={change}/></div>
-      <div><label className="label">Category</label><select className="input w-full" name="category" value={form.category} onChange={change}>{(meta.categories.includes(form.category) || !form.category ? meta.categories : [form.category, ...meta.categories]).map((c) => <option key={c}>{c}</option>)}</select></div>
+      <div><label className="label" htmlFor="p-category">Category</label><NameSelect kind="categories" id="p-category" className="input w-full" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))}/></div>
       <div><label className="label">Sizes (comma separated)</label><input className="input w-full" name="sizes" value={form.sizes} onChange={change} placeholder="S, M, L"/></div>
       {!owner && <div><label className="label">Shop (owner of this product)</label><select className="input w-full" name="shop" value={form.shop} onChange={change}><option value="">Platform (no shop)</option>{shops.map((s) => <option key={s._id} value={s._id}>{s.name} · {s.location}</option>)}{product?.shop?._id && !shops.some((x) => x._id === product.shop._id) && <option value={product.shop._id}>{product.shop.name}</option>}</select></div>}
       <div className="sm:col-span-2"><label className="label">Product images (up to 5)</label>
