@@ -150,7 +150,7 @@ function ReceivePanel({ token, tell, onSaved, onAddNew }) {
           <td className="py-2 pr-3"><input className="input w-24 px-2 py-1" inputMode="decimal" aria-label="Cost each" aria-invalid={costError(x.cost) ? "true" : undefined} placeholder="optional" value={x.cost} onChange={(e) => setCost(x.product._id, e.target.value)}/></td>
           <td className="py-2"><button type="button" aria-label="Remove" onClick={() => drop(x.product._id)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={16}/></button></td></tr>)}</tbody></table></div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-600">{batch.length} product{batch.length === 1 ? "" : "s"}, {units} item{units === 1 ? "" : "s"}. Cost is saved as the latest cost price.</p>
-        <div className="flex gap-2"><button type="button" className="btn-secondary" onClick={() => setBatch([])}>Clear</button><button type="button" disabled={saving || bad} onClick={save} className="btn-primary">{saving ? "Saving..." : "Add to stock"}</button></div></div>
+        <div className="flex gap-2"><button type="button" className="btn-secondary" onClick={() => setBatch([])}>Clear</button><button type="button" disabled={saving || bad} aria-busy={saving} onClick={save} className="btn-primary">{saving ? "Saving..." : "Add to stock"}</button></div></div>
     </div>}
     {scanning && <ScanModal continuous title="Scan items to receive" onCode={(c) => { addCode(c); }} onClose={() => setScanning(false)}/>}
   </section>;
@@ -307,7 +307,7 @@ function ImportModal({ token, tell, close, done }) {
               {r.action === "create" && <p className="text-slate-500">₹{r.set.price} · stock {r.set.stock} · {r.set.category}</p>}</td></tr>)}
         </tbody></table></div>
         {preview.rows.length >= 300 && <p className="mt-1 text-xs text-slate-500">Showing the first 300 changes.</p>}
-        <button disabled={busy || nothing} onClick={() => run(text, false)} className="btn-primary mt-4 w-full">{busy ? "Importing…" : nothing ? "Nothing to import" : `Apply ${s.create + s.update} change${s.create + s.update === 1 ? "" : "s"}`}</button>
+        <button disabled={busy || nothing} aria-busy={busy} onClick={() => run(text, false)} className="btn-primary mt-4 w-full">{busy ? "Importing…" : nothing ? "Nothing to import" : `Apply ${s.create + s.update} change${s.create + s.update === 1 ? "" : "s"}`}</button>
       </div>}
     </>}
   </Modal>;

@@ -238,7 +238,7 @@ export function ProductModal({ product, token, close, save, tell, owner = false,
       {!owner && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="isAssured" checked={form.isAssured} onChange={change}/> Assured (you vouch for this product; shows a badge)</label>}
       <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="isActive" checked={form.isActive} onChange={change}/> Active</label>
     </div>
-    <div className="mt-7 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} className="btn-primary">{saving ? "Saving..." : product ? "Save changes" : "Create product"}</button></div></form>{scanning && <ScanModal onCode={onScanned} onClose={() => setScanning(false)}/>}</div>;
+    <div className="mt-7 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} aria-busy={saving} className="btn-primary">{saving ? "Saving..." : product ? "Save changes" : "Create product"}</button></div></form>{scanning && <ScanModal onCode={onScanned} onClose={() => setScanning(false)}/>}</div>;
 }
 
 /* ---------------------------------------------------------------- Orders */

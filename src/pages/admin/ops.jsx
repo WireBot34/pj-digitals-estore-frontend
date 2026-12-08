@@ -96,7 +96,7 @@ function AdForm({ ad, token, tell, close, done }) {
     <Field label="Where should it appear?"><PlacementPicker value={placements} onChange={setPlacements}/></Field>
     <Field label="Locations (none = everywhere)"><NameMulti kind="locations" values={locs} onChange={setLocs}/></Field>
     <Field label="Image">{ad?.image && !file && <Img src={ad.image} className="mb-2 h-24 rounded-lg object-cover" alt=""/>}<label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></Field>
-    <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : ad ? "Save changes" : "Create ad"}</button></div></form></Modal>;
+    <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : ad ? "Save changes" : "Create ad"}</button></div></form></Modal>;
 }
 
 /* ------------------------------------------------------------ Deliveries */
@@ -139,7 +139,7 @@ export function AssignDriver({ order, token, tell, close, done }) {
   const submit = async (e) => { e.preventDefault(); setBusy(true); try { await api("/api/admin/deliveries", { token: await token(), method: "POST", body: { orderId: order._id, driverId } }); tell("Delivery partner assigned."); done(); } catch (err) { tell(err.message, "error"); } finally { setBusy(false); } };
   return <Modal title="Assign delivery partner" subtitle={`Order ${order.orderNumber}${order.shop?.name ? ` · pickup from ${order.shop.name}` : ""}`} close={close}><form onSubmit={submit}>
     <EntityPicker path="/api/admin/delivery-partners" fixed={APPROVED} token={token} value={driverId} onChange={setDriverId} label={driverLabel} sortRows={onlineFirst} placeholder="Search delivery partners by name" ariaLabel="Delivery partner"/>
-    <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || !driverId} className="btn-primary">{busy ? "Assigning..." : "Assign"}</button></div></form></Modal>;
+    <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || !driverId} aria-busy={busy} className="btn-primary">{busy ? "Assigning..." : "Assign"}</button></div></form></Modal>;
 }
 
 /* -------------------------------------------------------------- Activity */
@@ -203,7 +203,7 @@ export function SettingsAdmin({ token, tell }) {
       <FestivalsAdmin s={s} setS={setS} set={set}/>
       <Field label="Storefront announcement" hint="Shown as a banner on every customer page. Leave empty to hide." className="sm:col-span-2"><input className="input w-full" value={s.announcement || ""} onChange={set("announcement")} placeholder="Festive offer: free delivery this weekend!"/></Field>
       <Field label="Support phone"><input className="input w-full" value={s.supportPhone || ""} onChange={set("supportPhone")}/></Field><Field label="Support email"><input className="input w-full" value={s.supportEmail || ""} onChange={set("supportEmail")}/></Field></div>
-      <div className="mt-6 flex justify-end"><button disabled={busy} className="btn-primary">{busy ? "Saving..." : "Save settings"}</button></div></form>
+      <div className="mt-6 flex justify-end"><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : "Save settings"}</button></div></form>
     <BrandingCard token={token}/>
     <Broadcast token={token} tell={tell}/>
   </>;
@@ -246,5 +246,5 @@ function Broadcast({ token, tell }) {
   return <form onSubmit={send} className="mt-8 rounded-2xl border border-slate-200 bg-white p-6"><h3 className="text-lg font-extrabold">Send a notification</h3><p className="mt-1 text-sm text-slate-500">Appears in the notification bell (and as a push on the phone apps).</p>
     <div className="mt-4 grid gap-4 sm:grid-cols-3"><Field label="Audience"><select className="input w-full" value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })}><option value="all">Everyone</option><option value="customers">Customers</option><option value="shops">Shop owners</option><option value="drivers">Delivery partners</option></select></Field><Field label="Title *" className="sm:col-span-2"><input required className="input w-full" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })}/></Field></div>
     <Field className="mt-4" label="Message"><textarea rows="2" className="input w-full" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })}/></Field>
-    <div className="mt-4 flex justify-end"><button disabled={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form>;
+    <div className="mt-4 flex justify-end"><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form>;
 }

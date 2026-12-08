@@ -110,7 +110,7 @@ function ShopForm({ token, tell, onDone }) {
         <div className="mt-2 flex flex-wrap gap-2">{meta.categories.map((c) => <button type="button" key={c} onClick={() => toggleCat(c)} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", cats.includes(c) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{c}</button>)}</div></div>
       <div className="sm:col-span-2"><label className="label" htmlFor="pt-9">Logo (optional)</label><input id="pt-9" type="file" accept="image/*" className="mt-1 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
     </div>
-    <button disabled={busy} className="btn-primary mt-6">{busy ? "Submitting..." : "Submit application"}</button>
+    <button disabled={busy} aria-busy={busy} className="btn-primary mt-6">{busy ? "Submitting..." : "Submit application"}</button>
   </form>;
 }
 
@@ -151,7 +151,7 @@ function DriverForm({ token, tell, onDone }) {
         <div className="mt-2 flex flex-wrap gap-2">{meta.locations.map((l) => <button type="button" key={l} onClick={() => toggleArea(l)} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", areas.includes(l) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{l}</button>)}</div></div>
       <div className="sm:col-span-2"><label className="label" htmlFor="pt-15">Photo (optional)</label><input id="pt-15" type="file" accept="image/*" className="mt-1 block text-sm" onChange={(e) => setPhoto(e.target.files?.[0] || null)}/></div>
     </div>
-    <button disabled={busy} className="btn-primary mt-6">{busy ? "Submitting..." : "Submit application"}</button>
+    <button disabled={busy} aria-busy={busy} className="btn-primary mt-6">{busy ? "Submitting..." : "Submit application"}</button>
   </form>;
 }
 

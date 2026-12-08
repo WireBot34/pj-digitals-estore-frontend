@@ -221,7 +221,7 @@ export function ReasonSheet({ title = "Cancel this order?", message, reasons = [
       </fieldset>
       {(reason === "other" || (reason && !required)) && <div className="mt-3"><label className="label" htmlFor="cancel-note">{needNote ? "Tell us what happened" : "Add a note (optional)"}</label><input id="cancel-note" maxLength={200} className="input mt-1 w-full" value={note} onChange={(e) => setNote(e.target.value)}/></div>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" disabled={busy} onClick={onClose} className="btn-secondary">{keepLabel}</button>
+        <button type="button" disabled={busy} aria-busy={busy} onClick={onClose} className="btn-secondary">{keepLabel}</button>
         <button type="button" disabled={!ok || busy} onClick={go} className="inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">{busy ? "Please wait..." : confirmLabel}</button>
       </div>
     </div></div>;
@@ -250,8 +250,8 @@ export function InputSheet({ title, message, label, inputMode, maxLength = 200, 
         <input id="input-sheet-field" autoFocus inputMode={inputMode} maxLength={maxLength} autoComplete="off" aria-invalid={shown && !!error} aria-describedby={shown && error ? "input-sheet-error" : undefined} className="input mt-1 w-full" value={value} onChange={(e) => { setValue(e.target.value); }}/>
         {shown && error && <p id="input-sheet-error" role="alert" className="mt-1 text-xs font-medium text-red-700">{error}</p>}</div>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" disabled={busy} onClick={onClose} className="btn-secondary">{cancelLabel}</button>
-        <button type="submit" disabled={busy} className={danger ? "inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" : "btn-primary"}>{busy ? "Please wait..." : confirmLabel}</button>
+        <button type="button" disabled={busy} aria-busy={busy} onClick={onClose} className="btn-secondary">{cancelLabel}</button>
+        <button type="submit" disabled={busy} aria-busy={busy} className={danger ? "inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" : "btn-primary"}>{busy ? "Please wait..." : confirmLabel}</button>
       </div>
     </form></div>;
 }

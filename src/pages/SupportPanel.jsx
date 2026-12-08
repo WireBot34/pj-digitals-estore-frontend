@@ -48,7 +48,7 @@ function NewTicket({ token, tell, close, done }) {
       <div><label className="label" htmlFor="sp-2">Subject *</label><input id="sp-2" required className="input mt-1 w-full" value={f.subject} onChange={set("subject")}/></div>
       <div><label className="label" htmlFor="sp-3">What happened? *</label><textarea id="sp-3" required rows="4" className="input mt-1 w-full" value={f.message} onChange={set("message")}/></div>
       <div><label className="label" htmlFor="sp-4">Order id (optional)</label><input id="sp-4" className="input mt-1 w-full" value={f.orderId} onChange={set("orderId")} placeholder="Paste the order id if this is about an order"/></div></div>
-    <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form></div>;
+    <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form></div>;
 }
 
 function Thread({ id, token, tell, admin, back }) {
@@ -69,6 +69,6 @@ function Thread({ id, token, tell, admin, back }) {
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-extrabold">{t.subject}</h2><p className="text-xs text-slate-500">{prettify(t.category)} · {t.user?.name || t.user?.email} · opened {when(t.createdAt)}</p></div>
         <div className="flex items-center gap-2"><Pill tone={tone(t.status)}>{prettify(t.status)}</Pill>{admin && <select className="input py-1.5 text-xs" value={t.status} onChange={(e) => setStatus(e.target.value)}>{STATUSES.map((s) => <option key={s} value={s}>{prettify(s)}</option>)}</select>}</div></div>
       <div className="mt-6 space-y-3">{(t.messages || []).map((m, i) => { const staff = m.senderRole === "admin"; return <div key={m._id || i} className={cx("max-w-[85%] rounded-2xl px-4 py-3 text-sm", staff ? "bg-indigo-50" : "ml-auto bg-slate-100")}><p className="text-[11px] font-bold text-slate-500">{staff ? "Store team" : m.sender?.name || "You"} · {when(m.createdAt)}</p><p className="mt-1 whitespace-pre-wrap">{m.body}</p></div>; })}</div>
-      {t.status !== "closed" ? <form onSubmit={send} className="mt-6 flex gap-2"><input className="input flex-1" placeholder="Write a reply…" value={msg} onChange={(e) => setMsg(e.target.value)}/><button disabled={busy} className="btn-primary"><Send size={16}/> Send</button></form> : <p className="mt-6 text-sm text-slate-500">This ticket is closed.</p>}
+      {t.status !== "closed" ? <form onSubmit={send} className="mt-6 flex gap-2"><input className="input flex-1" placeholder="Write a reply…" value={msg} onChange={(e) => setMsg(e.target.value)}/><button disabled={busy} aria-busy={busy} className="btn-primary"><Send size={16}/> Send</button></form> : <p className="mt-6 text-sm text-slate-500">This ticket is closed.</p>}
     </div></>;
 }

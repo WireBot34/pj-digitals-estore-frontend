@@ -61,8 +61,8 @@ export function CouponsAdmin({ token, tell }) {
           <td className="px-5 py-3"><Pill tone={tone}>{label}</Pill></td>
           <td className="px-5 py-3 text-right"><span className="inline-flex gap-1">
             <button onClick={() => showHistory(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Who used it"><History size={15}/></button>
-            <button disabled={busy} onClick={() => edit(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Edit"><Edit3 size={15}/></button>
-            <button disabled={busy || c.usedCount > 0} onClick={() => window.confirm(`Delete ${c.code}?`) && call(`/api/admin/coupons/${c._id}`, "DELETE", undefined, "Coupon deleted.")} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50 disabled:opacity-30" title={c.usedCount > 0 ? "Used coupons are kept; switch it off instead" : "Delete"}><Trash2 size={15}/></button>
+            <button disabled={busy} aria-busy={busy} onClick={() => edit(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Edit"><Edit3 size={15}/></button>
+            <button disabled={busy || c.usedCount > 0} aria-busy={busy} onClick={() => window.confirm(`Delete ${c.code}?`) && call(`/api/admin/coupons/${c._id}`, "DELETE", undefined, "Coupon deleted.")} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50 disabled:opacity-30" title={c.usedCount > 0 ? "Used coupons are kept; switch it off instead" : "Delete"}><Trash2 size={15}/></button>
           </span></td></tr>; })}
       </Table>}
     {form && <Modal title={form.id ? `Edit ${form.code}` : "New coupon"} close={() => setForm(null)} wide>
@@ -80,7 +80,7 @@ export function CouponsAdmin({ token, tell }) {
         <RulePicker form={form} setForm={setForm} categories={(meta.categories || []).map((c) => (typeof c === "string" ? c : c.name))} token={token}/>
         <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.firstOrderOnly} onChange={set("firstOrderOnly")}/> First order only</label>
         <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.isActive} onChange={set("isActive")}/> Active</label>
-        <button disabled={busy || !form.code.trim() || (form.type !== "freeship" && !String(form.value).trim())} className="btn-primary sm:col-span-2"><Check size={16}/> Save coupon</button>
+        <button disabled={busy || !form.code.trim() || (form.type !== "freeship" && !String(form.value).trim())} aria-busy={busy} className="btn-primary sm:col-span-2"><Check size={16}/> Save coupon</button>
       </form></Modal>}
     {history && <Modal title={`Uses of ${history.code}`} subtitle={history.loading ? "Loading…" : `${history.totals.uses} use${history.totals.uses === 1 ? "" : "s"} · ₹${history.totals.goodsDiscount.toFixed(2)} off goods${history.totals.shippingDiscount ? ` · ₹${history.totals.shippingDiscount.toFixed(2)} delivery waived` : ""} (paid by the platform)`} close={() => setHistory(null)} wide>
       {!history.loading && (history.rows.length === 0 ? <p className="text-sm text-slate-500">Nobody has used this coupon yet.</p> :

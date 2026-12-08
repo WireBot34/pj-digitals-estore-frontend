@@ -68,7 +68,7 @@ export function SettleModal({ shopId, token, tell, close, done }) {
         <Field label="Adjustment reason"><input className="input w-full" value={f.adjustmentNote} onChange={(e) => setF({ ...f, adjustmentNote: e.target.value })}/></Field></div>
       <Field className="mt-4" label="Notes"><input className="input w-full" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}/></Field>
       <details className="mt-4 text-sm"><summary className="cursor-pointer font-bold text-indigo-600">Show the {p.orders.length} orders</summary><div className="mt-2 max-h-48 space-y-1 overflow-y-auto">{p.orders.map((o) => <div key={o._id} className="flex justify-between text-xs"><span>{o.orderNumber} · {day(o.deliveredAt)}</span><span>{rupees(o.subtotal)} {o.paymentMethod === "cod" ? "· COD" : ""}</span></div>)}</div></details>
-      <div className="mt-6 flex justify-end gap-3"><button onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || p.net - (p.chargesApplied || 0) + adj < 0} onClick={submit} className="btn-primary">{busy ? "Creating..." : "Create settlement"}</button></div></>}
+      <div className="mt-6 flex justify-end gap-3"><button onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || p.net - (p.chargesApplied || 0) + adj < 0} aria-busy={busy} onClick={submit} className="btn-primary">{busy ? "Creating..." : "Create settlement"}</button></div></>}
   </Modal>;
 }
 
@@ -106,7 +106,7 @@ function PayModal({ s, token, tell, close, done }) {
     <div className="rounded-xl bg-emerald-50 p-4 text-center"><p className="text-xs font-semibold text-emerald-700">Amount to send</p><p className="font-display text-3xl font-extrabold text-emerald-700">{rupees(net)}</p></div>
     <Field label="Transaction reference (UTR / UPI ref)"><input className="input w-full" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })}/></Field>
     <div className="grid gap-4 sm:grid-cols-2"><Field label="Last-minute adjustment (₹)"><input type="number" step="0.01" className="input w-full" value={f.adjustment} onChange={(e) => setF({ ...f, adjustment: e.target.value })}/></Field><Field label="Reason"><input className="input w-full" value={f.adjustmentNote} onChange={(e) => setF({ ...f, adjustmentNote: e.target.value })}/></Field></div>
-    <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || net < 0} className="btn-primary">{busy ? "Saving..." : "Confirm payment sent"}</button></div></form></Modal>;
+    <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || net < 0} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : "Confirm payment sent"}</button></div></form></Modal>;
 }
 
 /* ---------------------------------------------------------------- Requests */
@@ -160,7 +160,7 @@ function DriverSettleModal({ driverId, token, tell, close, done }) {
       <div className={cx("mt-4 rounded-xl p-4 text-center", net >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}><p className="text-xs font-semibold">{net >= 0 ? "Pay the driver" : "Driver hands over cash"}</p><p className="font-display text-3xl font-extrabold">{rupees(Math.abs(net))}</p></div>
       {p.driver.payout && <p className="mt-3 text-sm text-slate-600"><b>Pay to:</b> {p.driver.payout.method === "upi" ? `UPI ${p.driver.payout.upiId}` : `${p.driver.payout.accountHolder} · ${p.driver.payout.accountNumber} · ${p.driver.payout.ifsc}`}</p>}
       <div className="mt-4 grid gap-4 sm:grid-cols-2"><Field label="Bonus / deduction (₹)"><input type="number" step="0.01" className="input w-full" value={f.adjustment} onChange={(e) => setF({ ...f, adjustment: e.target.value })}/></Field><Field label="Reason"><input className="input w-full" value={f.adjustmentNote} onChange={(e) => setF({ ...f, adjustmentNote: e.target.value })}/></Field><Field label="Reference"><input className="input w-full" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })}/></Field><Field label="Notes"><input className="input w-full" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}/></Field></div>
-      <div className="mt-6 flex justify-end gap-3"><button onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} onClick={submit} className="btn-primary">{busy ? "Saving..." : "Record settlement"}</button></div></>}
+      <div className="mt-6 flex justify-end gap-3"><button onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} aria-busy={busy} onClick={submit} className="btn-primary">{busy ? "Saving..." : "Record settlement"}</button></div></>}
   </Modal>;
 }
 

@@ -494,7 +494,7 @@ function Reviews({ productId, token, signedIn, tell, onChanged, ratings }) {
         {slots > 0 && <label className="grid h-16 w-16 cursor-pointer place-items-center rounded-lg border border-dashed border-slate-300 text-slate-500 hover:border-slate-500"><Camera size={20}/><span className="sr-only">Add photos</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="sr-only" onChange={pick}/></label>}
         <span className="text-xs text-slate-500">{slots > 0 ? `Add up to ${REVIEW_PHOTOS} photos` : "Photo limit reached"}</span>
       </div>
-      <button disabled={busy} className="btn-primary mt-3 w-full sm:w-auto">{busy ? "Saving..." : mine ? "Update review" : "Submit review"}</button>
+      <button disabled={busy} aria-busy={busy} className="btn-primary mt-3 w-full sm:w-auto">{busy ? "Saving..." : mine ? "Update review" : "Submit review"}</button>
       <p className="mt-2 text-xs text-slate-500">You can review a product after your order has been delivered.</p>
     </form>}
     {list.length > 1 && <div className="mt-5 flex items-center justify-end gap-2 text-sm"><label htmlFor="rev-sort" className="text-slate-500">Sort by</label><select id="rev-sort" className="input w-auto py-1.5" value={sort} onChange={(e) => setSort(e.target.value)}>{REVIEW_SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>}
@@ -751,8 +751,8 @@ function CartLine({ it, update, remove, busy }) {
                           <p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p>
                         </div>
                         <div className="mt-auto flex items-center justify-between pt-3">
-                          <div className="flex items-center gap-2"><button type="button" className="qty" aria-label={it.quantity <= 1 ? `Remove ${p.name || "item"}` : `Decrease quantity of ${p.name || "item"}`} disabled={busy} onClick={() => update(it, it.quantity - 1)}><Minus size={15}/></button><span className="w-6 text-center text-sm font-semibold" role="status" aria-label={`Quantity ${it.quantity}`}>{it.quantity}</span><button type="button" className="qty" aria-label={`Increase quantity of ${p.name || "item"}`} disabled={busy || gone || (stock > 0 && it.quantity >= stock)} onClick={() => update(it, it.quantity + 1)}><Plus size={15}/></button>{stock > 0 && it.quantity >= stock && <span className="text-xs text-slate-500">Max available</span>}</div>
-                          <button type="button" disabled={busy} onClick={() => remove(it)} className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-medium text-slate-500 hover:text-red-700 disabled:opacity-50"><Trash2 size={15} aria-hidden="true"/> Remove</button>
+                          <div className="flex items-center gap-2"><button type="button" className="qty" aria-label={it.quantity <= 1 ? `Remove ${p.name || "item"}` : `Decrease quantity of ${p.name || "item"}`} disabled={busy} onClick={() => update(it, it.quantity - 1)}><Minus size={15}/></button><span className="w-6 text-center text-sm font-semibold" role="status" aria-label={`Quantity ${it.quantity}`}>{it.quantity}</span><button type="button" className="qty" aria-label={`Increase quantity of ${p.name || "item"}`} disabled={busy || gone || (stock > 0 && it.quantity >= stock)} aria-busy={busy} onClick={() => update(it, it.quantity + 1)}><Plus size={15}/></button>{stock > 0 && it.quantity >= stock && <span className="text-xs text-slate-500">Max available</span>}</div>
+                          <button type="button" disabled={busy} aria-busy={busy} onClick={() => remove(it)} className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-medium text-slate-500 hover:text-red-700 disabled:opacity-50"><Trash2 size={15} aria-hidden="true"/> Remove</button>
                         </div>
                       </div>
                     </li>;
@@ -1082,7 +1082,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
         </dl>
         <p className="mt-3 text-xs leading-5 text-slate-500">{quote?.delivery?.addForFree != null && <b className="block text-brand-700">Add {money(quote.delivery.addForFree)} more for free delivery. </b>}Items from different shops arrive as separate orders, with one delivery fee for all. {gst ? "" : "No GST is added; prices are final."}</p>
         {unavailable && <div className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-medium text-red-800">{quote?.issues?.length ? <ul className="space-y-1">{quote.issues.map((x, i) => <li key={i}><b>{x.name}</b> {x.message}.</li>)}</ul> : "An item in your cart is no longer available."} <Link to="/cart" className="underline">Update your cart</Link></div>}
-        <button disabled={busy || noPayment || unavailable} className="btn-primary mt-5 w-full">{busy ? "Please wait..." : payment === "online" ? "Place order and pay" : "Place order"}</button>
+        <button disabled={busy || noPayment || unavailable} aria-busy={busy} className="btn-primary mt-5 w-full">{busy ? "Please wait..." : payment === "online" ? "Place order and pay" : "Place order"}</button>
         <p className="mt-3 text-center text-xs text-slate-500">By placing your order you agree to our <Link to="/legal/terms" className="underline">terms</Link> and <Link to="/legal/refunds" className="underline">returns policy</Link>.</p>
       </aside>
     </form>

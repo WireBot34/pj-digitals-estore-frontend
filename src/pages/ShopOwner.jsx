@@ -43,7 +43,7 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
     catch (e) { tell(e.message, "error"); } finally { setBusy(false); }
   };
   const live = shop.hours?.text || (manualOpen ? "Open" : "Closed right now");
-  const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
+  const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} aria-busy={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
 
   return <WorkspaceFrame exit={exit} title={shop.name} subtitle={exit ? `${shop.location} · managing as admin` : shop.location} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
     {closing && <InputSheet danger title="Close the shop now?" message="Customers cannot order until you reopen it." label="Reason shown to customers (optional)" maxLength={80} confirmLabel="Close shop" cancelLabel="Keep open" onClose={() => setClosing(false)} onConfirm={(r) => setOpenState(r || "")}/>}
@@ -302,7 +302,7 @@ function AdModal({ ad, token, tell, close, done }) {
       <div><label className="label">Image</label>{ad?.image && !file && <Img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
         <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></div>
     </div>
-    <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} onClick={() => submit(true)} className="btn-secondary">Save draft</button><button disabled={saving} onClick={() => submit(false)} className="btn-primary">{saving ? "Saving..." : "Submit for review"}</button></div>
+    <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} aria-busy={saving} onClick={() => submit(true)} className="btn-secondary">Save draft</button><button disabled={saving} aria-busy={saving} onClick={() => submit(false)} className="btn-primary">{saving ? "Saving..." : "Submit for review"}</button></div>
   </div></div>;
 }
 
@@ -348,13 +348,13 @@ function Payouts({ token, tell }) {
         <p className="mt-1 text-sm text-slate-500">{u.orders ? `${u.orders} delivered orders (${money(u.codAmount)} of it was cash on delivery) are waiting. Ask the store team to settle them now.` : "Nothing to request yet. Delivered and paid orders show up here."}</p>
         {openRequest ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">Request sent {day(openRequest.createdAt)}. You'll get a notification when it's paid.</p> : <>
           <input className="input mt-4 w-full" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)}/>
-          <button disabled={busy || !info.canRequest || !info.payoutAccount} onClick={request} className="btn-primary mt-3">Request payout</button>
+          <button disabled={busy || !info.canRequest || !info.payoutAccount} aria-busy={busy} onClick={request} className="btn-primary mt-3">Request payout</button>
           {!info.payoutAccount && <p className="mt-2 text-xs text-red-600">Add your payout account first.</p>}</>}
         {info.requests.filter((r) => r.status !== "open").slice(0, 3).map((r) => <p key={r._id} className="mt-3 text-xs text-slate-500">{day(r.createdAt)} · {r.status}{r.resolutionNote ? ` — ${r.resolutionNote}` : ""}</p>)}</div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6"><div className="flex items-center justify-between"><h3 className="font-extrabold">Where we pay you</h3>{!editAccount && <button onClick={() => { setAcct({}); setEditAccount(true); }} className="btn-secondary px-3 py-2 text-xs">{info.payoutAccount ? "Change" : "Add account"}</button>}</div>
         {!editAccount ? (info.payoutAccount ? <div className="mt-3 text-sm text-slate-600">{info.payoutAccount.method === "upi" ? <p><b>UPI:</b> {maskUpi(info.payoutAccount.upiId)}</p> : <><p><b>{info.payoutAccount.accountHolder}</b></p><p>{info.payoutAccount.bankName ? `${info.payoutAccount.bankName} · ` : ""}{maskTail(info.payoutAccount.accountNumber)} · {info.payoutAccount.ifsc}</p></>}</div> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No payout account yet — we can't send your money without one.</p>)
-          : <form onSubmit={saveAccount} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEditAccount(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
+          : <form onSubmit={saveAccount} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} aria-busy={busy} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEditAccount(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
     </div>
 
     <div className="mb-3 mt-8 flex items-center justify-between"><h3 className="font-extrabold">Settlement history</h3><button onClick={exp} className="btn-secondary px-3 py-2 text-xs"><Download size={14}/> Export CSV</button></div>
@@ -403,6 +403,6 @@ function Profile({ token, tell, shop, refreshMe }) {
       <div className="sm:col-span-2"><label className="label" htmlFor="so-11">About</label><textarea id="so-11" rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
       <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <Img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
     </div>
-    <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
+    <button disabled={saving} aria-busy={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
   </form>;
 }

@@ -99,12 +99,12 @@ export function PinPicker({ form, setForm, locations = [], token }) {
   return <div className="sm:col-span-2 rounded-lg bg-slate-50 p-3 text-sm">
     <p className="font-medium">Delivery pin <span className="font-normal text-slate-500">(helps the delivery partner find your door)</span></p>
     <div className="mt-2 flex flex-wrap gap-2">
-      <button type="button" onClick={locate} disabled={busy} className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>
+      <button type="button" onClick={locate} disabled={busy} aria-busy={busy} className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>
       <button type="button" onClick={() => setOpen((o) => !o)} className="btn-secondary px-3 py-1.5 text-xs">{open ? "Hide map" : pinned ? "Adjust on map" : "Pick on map"}</button>
       {pinned && <button type="button" className="px-2 text-xs underline" onClick={() => { ++seq.current; setBusy(false); setNote(""); setForm((f) => ({ ...f, latitude: "", longitude: "" })); setPlace(null); }}>Remove pin</button>}
     </div>
     {open && <div className="mt-3 space-y-3">
-      <div className="flex gap-2"><input className="input min-w-0 flex-1 py-1.5" placeholder="Search a place or landmark" aria-label="Search a place" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(); } }}/><button type="button" onClick={find} disabled={busy || query.trim().length < 3} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"><Search size={14}/> Search</button></div>
+      <div className="flex gap-2"><input className="input min-w-0 flex-1 py-1.5" placeholder="Search a place or landmark" aria-label="Search a place" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(); } }}/><button type="button" onClick={find} disabled={busy || query.trim().length < 3} aria-busy={busy} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"><Search size={14}/> Search</button></div>
       {results?.length > 0 && <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">{results.map((p, i) => <li key={i}><button type="button" onClick={() => choose(p)} className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50">{p.display}</button></li>)}</ul>}
       <Suspense fallback={<p className="text-xs text-slate-500">Loading map...</p>}><AddressMap pin={pin} onPick={setPoint}/></Suspense>
       <p className="text-xs text-slate-500">Tap the map or drag the pin to the exact spot.</p>

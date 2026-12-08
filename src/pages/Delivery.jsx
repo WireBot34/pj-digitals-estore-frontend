@@ -127,7 +127,7 @@ function JobCard({ job, onAction, busy }) {
     {o.notes && <p className="mt-3 text-xs text-slate-500">Customer note: {o.notes}</p>}
     {job.failureReason && <p className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">Reason: {job.failureReason}</p>}
     {job.timeline?.length > 0 && <ol className="mt-4 space-y-1 border-l-2 border-slate-200 pl-3 text-xs text-slate-500">{job.timeline.map((t, i) => <li key={i}><b className="capitalize text-slate-700">{prettify(t.status)}</b> · {when(t.at)}{t.note ? ` · ${t.note}` : ""}</li>)}</ol>}
-    {onAction && actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">{actions.map(([status, label, needsReason], i) => <button key={status} disabled={busy} onClick={() => onAction(job, status, needsReason)} className={cx(i === 0 ? "btn-primary" : "btn-secondary", needsReason && "text-red-600")}>{label}</button>)}</div>}
+    {onAction && actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">{actions.map(([status, label, needsReason], i) => <button key={status} disabled={busy} aria-busy={busy} onClick={() => onAction(job, status, needsReason)} className={cx(i === 0 ? "btn-primary" : "btn-secondary", needsReason && "text-red-600")}>{label}</button>)}</div>}
   </article>;
 }
 
@@ -205,7 +205,7 @@ function Profile({ token, tell, partner, refreshMe }) {
       <div className="sm:col-span-2"><label className="label" htmlFor="dv-5">Licence number</label><input id="dv-5" className="input mt-1 w-full" value={f.licenseNumber} onChange={set("licenseNumber")}/></div>
       <div className="sm:col-span-2"><label className="label">Photo</label>{partner.photo && !photo && <Img src={partner.photo} className="mt-2 h-16 w-16 rounded-full object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setPhoto(e.target.files?.[0] || null)}/></div>
     </div>
-    <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
+    <button disabled={saving} aria-busy={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
   </form>;
 }
 
@@ -230,7 +230,7 @@ function Earnings({ token, tell }) {
       <p className="mt-2 text-sm text-slate-600">{u.deliveries} unsettled deliveries · earnings {money(u.earnings)} − cash you collected {money(u.codCollected)}</p></div>
     <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6"><div className="flex items-center justify-between"><h3 className="font-extrabold">Where we pay you</h3>{!edit && <button onClick={() => { setAcct({}); setEdit(true); }} className="btn-secondary px-3 py-2 text-xs">{d.payoutAccount ? "Change" : "Add account"}</button>}</div>
       {!edit ? (d.payoutAccount ? <p className="mt-3 text-sm text-slate-600">{d.payoutAccount.method === "upi" ? `UPI: ${maskUpi(d.payoutAccount.upiId)}` : `${d.payoutAccount.accountHolder} · ${maskTail(d.payoutAccount.accountNumber)} · ${d.payoutAccount.ifsc}`}</p> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Add a UPI id or bank account so we can pay you.</p>)
-        : <form onSubmit={save} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEdit(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
+        : <form onSubmit={save} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} aria-busy={busy} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEdit(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
     <h3 className="mb-3 mt-8 font-extrabold">Past settlements</h3>
     {!d.settlements.length ? <Empty title="No settlements yet" detail="The store team settles your earnings and cash periodically."/> : <div className="space-y-2">{d.settlements.map((s) => <div key={s._id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm"><span>{when(s.createdAt)} · {s.deliveriesCount} deliveries{s.reference ? ` · ref ${s.reference}` : ""}</span><b className={s.net >= 0 ? "text-emerald-700" : "text-red-700"}>{s.net >= 0 ? `Paid ${money(s.net)}` : `Handed over ${money(-s.net)}`}</b></div>)}</div>}
   </>;

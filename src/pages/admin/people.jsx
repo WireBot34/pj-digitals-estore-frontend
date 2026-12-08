@@ -122,7 +122,7 @@ function ShopModal({ shop, token, tell, close, done }) {
       <Field label="Can this shop assign its own delivery partners?"><select className="input w-full" value={f.canAssign} onChange={set("canAssign")}><option value="">Follow the platform setting</option><option value="true">Yes, always allow</option><option value="false">No, admin dispatches for this shop</option></select></Field>
       <div><p className="label mb-2">Payout account</p><PayoutFields f={pay} set={setP}/></div>
       <Field label="Internal notes (never shown to the shop)"><textarea rows="2" className="input w-full" value={f.adminNotes} onChange={set("adminNotes")}/></Field>
-      <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : shop ? "Save changes" : "Create shop"}</button></div>
+      <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : shop ? "Save changes" : "Create shop"}</button></div>
     </form></Modal>;
 }
 
@@ -192,6 +192,6 @@ function DriverModal({ driver, token, tell, close, done }) {
       <Field label="Service areas"><NameMulti kind="locations" values={locs} onChange={setLocs}/></Field>
       <div><p className="label mb-2">Payout account</p><PayoutFields f={{ ...pay }} set={setP}/></div>
       <Field label="Internal notes"><textarea rows="2" className="input w-full" value={f.adminNotes} onChange={set("adminNotes")}/></Field>
-      <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : driver ? "Save changes" : "Add driver"}</button></div>
+      <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : driver ? "Save changes" : "Add driver"}</button></div>
     </form></Modal>;
 }
