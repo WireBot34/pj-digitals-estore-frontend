@@ -72,12 +72,12 @@ export function TrackingPanel({ orderId, token, shop }) {
     {failed && <p className="mt-2 rounded bg-red-50 p-2 text-xs text-red-700">{d?.failureReason ? `Reason: ${d.failureReason}. ` : ""}Please contact the shop or support to arrange a new delivery.</p>}
     {!cancelled && !failed && <ol className="mt-3 space-y-1.5">{steps.map((s) => <li key={s.key} className="flex items-center gap-2 text-xs">
       <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold", s.state === "done" ? "bg-emerald-600 text-white" : s.state === "current" ? "bg-brand-600 text-white ring-4 ring-brand-600/20" : "bg-slate-300 text-slate-500")}>{s.state === "done" ? <Check size={12}/> : ""}</span>
-      <span className={cx(s.state === "todo" ? "text-slate-400" : "font-semibold text-slate-900")}>{s.label}</span></li>)}</ol>}
+      <span className={cx(s.state === "todo" ? "text-slate-500" : "font-semibold text-slate-900")}>{s.label}</span></li>)}</ol>}
 
     {stage.live && pos && <div className="mt-3 rounded-lg bg-white p-3 ring-1 ring-slate-200">
       <p className="font-semibold">{etaText(pos)}{pos.distanceMetres != null && !pos.near ? ` · ${distText(pos.distanceMetres)} away` : ""}</p>
       <p className="mt-0.5 text-xs text-slate-500">{pos.fresh ? `Location updated ${agoText(pos.updatedAt)}` : `Last seen ${agoText(pos.updatedAt)}. The driver's phone has not reported recently.`}</p>
-      {pos.fresh && <p className="mt-0.5 text-[11px] text-slate-400">Time is an estimate.</p>}
+      {pos.fresh && <p className="mt-0.5 text-[11px] text-slate-500">Time is an estimate.</p>}
     </div>}
     {stage.live && !pos && <p className="mt-3 text-xs text-slate-600">Your delivery partner is on the way. Live location is not available right now.</p>}
 

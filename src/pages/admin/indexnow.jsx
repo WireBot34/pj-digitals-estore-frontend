@@ -39,7 +39,7 @@ export function IndexNowCard({ token, tell }) {
       {d.lastError && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{d.lastError}{d.retryAt && d.retryAt > now ? ` Next try ${minutesFrom(d.retryAt, now)}.` : ""}</p>}
       {d.enabled && d.keyFileUrl && <p className="mt-3 break-all text-xs text-slate-500">Key file: <a className="underline" href={d.keyFileUrl} target="_blank" rel="noreferrer">{d.keyFileUrl}</a>. It must open and show only the key.</p>}
       {d.enabled && <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button className="btn-primary" disabled={busy || locked} onClick={sendAll}>{busy ? "Sending…" : "Send all pages now"}</button>
+        <button className="btn-primary" disabled={busy || locked} aria-busy={busy} onClick={sendAll}>{busy ? "Sending…" : "Send all pages now"}</button>
         <span className="text-xs text-slate-500">{locked ? `Available again ${minutesFrom(d.allAgainAt, now)}.` : "Use once after setting up, or after a big import. Limit: once an hour."}</span>
       </div>}
     </>}

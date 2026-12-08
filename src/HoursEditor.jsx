@@ -30,7 +30,7 @@ export function HoursEditor({ value, onChange }) {
                 <input type="time" aria-label={`${DAY_NAMES[d]} opens`} className={time} value={p.open} onChange={(e) => editPeriod(d, i, "open", e.target.value)}/>
                 <span className="text-sm text-slate-500">to</span>
                 <input type="time" aria-label={`${DAY_NAMES[d]} closes`} className={time} value={p.close} onChange={(e) => editPeriod(d, i, "close", e.target.value)}/>
-                <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label="Remove period" onClick={() => setDay(d, s.weekly[d].filter((_, j) => j !== i))}><Trash2 size={16}/></button>
+                <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-red-600" aria-label="Remove period" onClick={() => setDay(d, s.weekly[d].filter((_, j) => j !== i))}><Trash2 size={16}/></button>
               </div>)}
               <div className="flex flex-wrap gap-3 text-sm font-semibold text-brand-700">
                 {s.weekly[d].length < 4 && <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => setDay(d, [...s.weekly[d], { open: s.weekly[d].length ? s.weekly[d][s.weekly[d].length - 1].close : "09:00", close: "21:00" }])}><Plus size={14}/> Add hours</button>}
@@ -49,7 +49,7 @@ export function HoursEditor({ value, onChange }) {
             <div className="flex flex-wrap items-center gap-2">
               <input type="date" aria-label="Holiday date" className="input w-40 py-1.5 text-sm" value={h.date} onChange={(e) => set({ holidays: s.holidays.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })}/>
               <input className="input min-w-0 flex-1 py-1.5 text-sm" placeholder="Reason, e.g. Diwali" maxLength={80} value={h.reason || ""} onChange={(e) => set({ holidays: s.holidays.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)) })}/>
-              <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-white hover:text-red-600" aria-label="Remove holiday" onClick={() => set({ holidays: s.holidays.filter((_, j) => j !== i) })}><Trash2 size={16}/></button>
+              <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-red-600" aria-label="Remove holiday" onClick={() => set({ holidays: s.holidays.filter((_, j) => j !== i) })}><Trash2 size={16}/></button>
             </div>
             <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!h.periods?.length} onChange={(e) => set({ holidays: s.holidays.map((x, j) => (j === i ? { ...x, periods: e.target.checked ? [{ open: "10:00", close: "14:00" }] : undefined } : x)) })}/> Open with special hours</label>
             {h.periods?.map((p, k) => <div key={k} className="mt-2 flex items-center gap-2">
@@ -71,7 +71,7 @@ export function HoursEditor({ value, onChange }) {
             <span className="text-sm text-slate-500">until</span>
             <input type="datetime-local" aria-label="Closed until" className="input w-52 py-1.5 text-sm" value={c.to} onChange={(e) => set({ closures: s.closures.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })}/>
             <input className="input min-w-0 flex-1 py-1.5 text-sm" placeholder="Reason (optional)" maxLength={80} value={c.reason || ""} onChange={(e) => set({ closures: s.closures.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)) })}/>
-            <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-white hover:text-red-600" aria-label="Remove closure" onClick={() => set({ closures: s.closures.filter((_, j) => j !== i) })}><Trash2 size={16}/></button>
+            <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-red-600" aria-label="Remove closure" onClick={() => set({ closures: s.closures.filter((_, j) => j !== i) })}><Trash2 size={16}/></button>
           </div>)}
           <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline" onClick={() => set({ closures: [...s.closures, { from: "", to: "", reason: "" }] })}><Plus size={14}/> Add closure</button>
         </div>

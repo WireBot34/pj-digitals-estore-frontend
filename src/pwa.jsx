@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, Share, X } from "lucide-react";
 import { useBrand } from "./brand";
+import { reloadDecision } from "./pwa.core";
 
 /* ---------------------------------------------------------------- install state */
 let deferred = null; // the browser's install prompt, once it offers one
@@ -37,6 +38,7 @@ export function registerServiceWorker(onUpdate) {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   window.addEventListener("load", async () => {
     try {
+      const hadController = Boolean(navigator.serviceWorker.controller); // false on the very first visit
       const reg = await navigator.serviceWorker.register("/sw.js");
       const waiting = (worker) => onUpdate?.(() => worker.postMessage("SKIP_WAITING"));
       if (reg.waiting && navigator.serviceWorker.controller) waiting(reg.waiting);
@@ -46,8 +48,20 @@ export function registerServiceWorker(onUpdate) {
           if (worker.state === "installed" && navigator.serviceWorker.controller) waiting(worker);
         });
       });
-      let reloaded = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded) { reloaded = true; window.location.reload(); } });
+      let reloaded = false, waitingTimer = null;
+      const decide = () => reloadDecision({ hadController, alreadyReloaded: reloaded, pathname: window.location.pathname, field: document.activeElement });
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        // a new version took over: reload, but not in the middle of checkout or while someone is typing
+        if (decide() === "now") { reloaded = true; window.location.reload(); return; }
+        if (decide() === "wait" && !waitingTimer) {
+          let tries = 0;
+          waitingTimer = setInterval(() => {
+            const d = decide();
+            if (d === "now") { clearInterval(waitingTimer); reloaded = true; window.location.reload(); }
+            else if (d === "skip" || ++tries > 300) clearInterval(waitingTimer); // ten minutes is enough: the next visit uses the new version
+          }, 2000);
+        }
+      });
       // look for a new version whenever the app is reopened
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
     } catch { /* the site works fine without it */ }

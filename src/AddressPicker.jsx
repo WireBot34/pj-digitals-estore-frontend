@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useRef, useState } from "react";
 import { MapPin, Search } from "lucide-react";
 import { api } from "./api";
+import { exactName } from "./listpick.core";
 import { PHONE_COUNTRIES, joinPhone, parsePhone, splitPhone } from "./phone.core";
 
 const AddressMap = lazy(() => import("./AddressMap")); // Leaflet only loads when a map is opened
@@ -49,12 +50,21 @@ export function PinPicker({ form, setForm, locations = [], token }) {
   const pinned = hasPin(form);
   const pin = pinned ? { lat: Number(form.latitude), lng: Number(form.longitude) } : null;
 
-  const fieldsOf = (p) => ({ street: p.street, city: p.city, state: p.state, zipCode: p.zipCode, location: p.serviceArea && locations.includes(p.serviceArea) ? p.serviceArea : "" });
-  const apply = (p, overwrite) => setForm((f) => {
-    const next = { ...f };
-    for (const [k, v] of Object.entries(fieldsOf(p))) if (v && (overwrite || !f[k])) next[k] = v;
-    return next;
-  });
+  // The service area from the map service must be one of OUR locations. The page only holds the first 100, so a miss is checked on the server.
+  const areaOf = async (area) => {
+    const local = exactName(locations, area);
+    if (local || !area) return local;
+    try { const r = await api(`/api/locations?q=${encodeURIComponent(area)}&limit=5`); return exactName((r.data || []).map((x) => x.name ?? x), area); }
+    catch { return ""; }
+  };
+  const apply = async (p, overwrite) => {
+    const fields = { street: p.street, city: p.city, state: p.state, zipCode: p.zipCode, location: await areaOf(p.serviceArea) };
+    setForm((f) => {
+      const next = { ...f };
+      for (const [k, v] of Object.entries(fields)) if (v && (overwrite || !f[k])) next[k] = v;
+      return next;
+    });
+  };
 
   const lookup = async (lat, lng) => {
     const id = ++seq.current;
@@ -91,19 +101,20 @@ export function PinPicker({ form, setForm, locations = [], token }) {
     catch { setNote("Search is not available right now. Pick the spot on the map instead."); }
     finally { setBusy(false); }
   };
-  const choose = (p) => { setResults(null); setOpen(true); setForm((f) => ({ ...f, latitude: p.lat, longitude: p.lng })); setPlace(p); apply(p, false); };
+  const choose = (p) => { ++seq.current; setBusy(false); setNote(""); setResults(null); // a map lookup still in flight must not overwrite this choice
+    setOpen(true); setForm((f) => ({ ...f, latitude: p.lat, longitude: p.lng })); setPlace(p); apply(p, false); };
 
   const differs = place && NAMES.some((k) => place[k] && String(form[k] || "").trim().toLowerCase() !== place[k].toLowerCase());
 
   return <div className="sm:col-span-2 rounded-lg bg-slate-50 p-3 text-sm">
     <p className="font-medium">Delivery pin <span className="font-normal text-slate-500">(helps the delivery partner find your door)</span></p>
     <div className="mt-2 flex flex-wrap gap-2">
-      <button type="button" onClick={locate} disabled={busy} className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>
+      <button type="button" onClick={locate} disabled={busy} aria-busy={busy} className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Use my current location</button>
       <button type="button" onClick={() => setOpen((o) => !o)} className="btn-secondary px-3 py-1.5 text-xs">{open ? "Hide map" : pinned ? "Adjust on map" : "Pick on map"}</button>
-      {pinned && <button type="button" className="px-2 text-xs underline" onClick={() => { setForm((f) => ({ ...f, latitude: "", longitude: "" })); setPlace(null); }}>Remove pin</button>}
+      {pinned && <button type="button" className="px-2 text-xs underline" onClick={() => { ++seq.current; setBusy(false); setNote(""); setForm((f) => ({ ...f, latitude: "", longitude: "" })); setPlace(null); }}>Remove pin</button>}
     </div>
     {open && <div className="mt-3 space-y-3">
-      <div className="flex gap-2"><input className="input min-w-0 flex-1 py-1.5" placeholder="Search a place or landmark" aria-label="Search a place" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(); } }}/><button type="button" onClick={find} disabled={busy || query.trim().length < 3} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"><Search size={14}/> Search</button></div>
+      <div className="flex gap-2"><input className="input min-w-0 flex-1 py-1.5" placeholder="Search a place or landmark" aria-label="Search a place" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(); } }}/><button type="button" onClick={find} disabled={busy || query.trim().length < 3} aria-busy={busy} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"><Search size={14}/> Search</button></div>
       {results?.length > 0 && <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">{results.map((p, i) => <li key={i}><button type="button" onClick={() => choose(p)} className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50">{p.display}</button></li>)}</ul>}
       <Suspense fallback={<p className="text-xs text-slate-500">Loading map...</p>}><AddressMap pin={pin} onPick={setPoint}/></Suspense>
       <p className="text-xs text-slate-500">Tap the map or drag the pin to the exact spot.</p>

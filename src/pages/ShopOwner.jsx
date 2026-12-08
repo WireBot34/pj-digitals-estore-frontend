@@ -1,10 +1,15 @@
+import { NameMulti, NameSelect } from "../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Edit3, ImagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { api, download, imageOf, money, sized } from "../api";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { useList } from "../useList";
+import { EntityPicker } from "../EntityPicker";
+
+const NO_FILTER = {};
 import { Bars, Delta, SalesChart } from "../charts";
-import { Empty, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify } from "../ui";
+import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify, DialogBehavior, Img } from "../ui";
+import { adDatesError, maskTail, maskUpi, parseStock } from "../input.core";
 import { ProductModal } from "./Admin";
 import { Stock } from "./StockManager";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
@@ -25,21 +30,23 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
   const shop = me?.shop;
   const [tab, setTab] = useState("overview");
   const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState(false); // every hook runs before the early return below
   if (!shop || (!exit && shop.status !== "approved")) return <BlockedCard noun="Shop" entry={shop}/>;
 
   // manualOpen is the owner's own switch; isOpen / hours is the live answer (switch AND opening hours)
   const manualOpen = shop.manualOpen !== false;
-  const toggleOpen = async () => {
-    let reason = "";
-    if (manualOpen) { reason = window.prompt("Close the shop now? Customers will not be able to order until you reopen it.\n\nReason shown to customers (optional):", "") ; if (reason === null) return; }
+  const toggleOpen = () => { if (manualOpen) setClosing(true); else setOpenState(""); };
+  const setOpenState = async (reason) => {
+    setClosing(false);
     setBusy(true);
     try { await api("/api/shop/me", { token: await token(), method: "PUT", body: { isOpen: !manualOpen, closedReason: manualOpen ? reason.trim().slice(0, 80) : "" } }); await refreshMe(); }
     catch (e) { tell(e.message, "error"); } finally { setBusy(false); }
   };
   const live = shop.hours?.text || (manualOpen ? "Open" : "Closed right now");
-  const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
+  const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} aria-busy={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
 
   return <WorkspaceFrame exit={exit} title={shop.name} subtitle={exit ? `${shop.location} · managing as admin` : shop.location} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
+    {closing && <InputSheet danger title="Close the shop now?" message="Customers cannot order until you reopen it." label="Reason shown to customers (optional)" maxLength={80} confirmLabel="Close shop" cancelLabel="Keep open" onClose={() => setClosing(false)} onConfirm={(r) => setOpenState(r || "")}/>}
     {tab === "overview" && <Overview token={token} tell={tell} setTab={setTab}/>}
     {tab === "products" && <Products token={token} tell={tell}/>}
     {tab === "stock" && <Stock token={token} tell={tell}/>}
@@ -89,10 +96,15 @@ function StockCell({ product, token, tell, onChanged }) {
     try { await api(`/api/shop/products/${product._id}/stock`, { token: await token(), method: "PUT", body }); await onChanged(); }
     catch (e) { tell(e.message, "error"); setVal(String(product.stock)); }
   };
-  const commit = () => { if (val.trim() === "" || Number(val) === product.stock) { setVal(String(product.stock)); return; } send({ stock: Number(val) }); };
-  return <div className="flex items-center gap-1"><button type="button" className="qty" disabled={product.stock <= 0} onClick={() => send({ adjust: -1 })}>−</button>
-    <input className="input w-16 px-2 py-1 text-center" inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}/>
-    <button type="button" className="qty" onClick={() => send({ adjust: 1 })}>+</button></div>;
+  const commit = () => {
+    const n = parseStock(val);
+    if (!n.ok) { tell(n.error, "error"); setVal(String(product.stock)); return; } // letters, minus signs and decimals are not stock counts
+    if (n.value === product.stock) { setVal(String(product.stock)); return; }
+    send({ stock: n.value });
+  };
+  return <div className="flex items-center gap-1"><button type="button" className="qty" aria-label={`One less ${product.name}`} disabled={product.stock <= 0} onClick={() => send({ adjust: -1 })}>−</button>
+    <input className="input w-16 px-2 py-1 text-center" aria-label={`Stock of ${product.name}`} inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}/>
+    <button type="button" className="qty" aria-label={`One more ${product.name}`} onClick={() => send({ adjust: 1 })}>+</button></div>;
 }
 
 function Products({ token, tell }) {
@@ -101,7 +113,7 @@ function Products({ token, tell }) {
   const [q, setQ] = useState("");
   const [lowStock, setLowStock] = useState(false);
   useEffect(() => { const t = setTimeout(() => { setQ(search.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [search]);
-  const { data, pagination, loading, reload } = useList("/api/shop/products", { page, limit: 12, search: q, lowStock: lowStock ? "true" : "" }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/shop/products", { page, limit: 12, search: q, lowStock: lowStock ? "true" : "" }, token, tell);
   const [editing, setEditing] = useState(null);
   const [modal, setModal] = useState(false);
 
@@ -116,14 +128,14 @@ function Products({ token, tell }) {
 
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Your products</h2><p className="mt-1 text-sm text-slate-500">Add products, edit details and keep stock up to date.</p></div>
-      <div className="flex flex-wrap items-center gap-2"><div className="relative"><Search className="absolute left-3 top-3 text-slate-400" size={16}/><input className="input pl-9" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)}/></div>
+      <div className="flex flex-wrap items-center gap-2"><div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16}/><input className="input pl-9" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)}/></div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={lowStock} onChange={(e) => { setLowStock(e.target.checked); setPage(1); }}/> Low stock</label>
         <button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={16}/> Add product</button></div></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No products yet" detail="Add your first product to start selling."/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading && !data.length ? <Loading/> : !data.length ? <Empty title={search ? "No products match" : "No products yet"} detail={search ? "Try another search." : "Add your first product to start selling."}/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Product</th><th className="px-5 py-4">Category</th><th className="px-5 py-4">Price</th><th className="px-5 py-4">Stock</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{data.map((p) => <tr key={p._id}>
-          <td className="px-5 py-4"><div className="flex items-center gap-3"><div className="h-11 w-11 overflow-hidden rounded-lg bg-slate-100">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt=""/>}</div><div className="min-w-0"><p className="font-bold">{p.name}</p>{p.barcode && <p className="text-xs text-slate-500">{p.barcode}</p>}</div></div></td>
+          <td className="px-5 py-4"><div className="flex items-center gap-3"><div className="h-11 w-11 overflow-hidden rounded-lg bg-slate-100">{imageOf(p.images) && <Img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt=""/>}</div><div className="min-w-0"><p className="font-bold">{p.name}</p>{p.barcode && <p className="text-xs text-slate-500">{p.barcode}</p>}</div></div></td>
           <td className="px-5 py-4 text-slate-600">{p.category}</td><td className="px-5 py-4 font-semibold">{money(p.price)}</td>
           <td className="px-5 py-4"><StockCell product={p} token={token} tell={tell} onChanged={reload}/></td>
           <td className="px-5 py-4"><Pill tone={p.isActive ? "green" : "gray"}>{p.isActive ? "Active" : "Hidden"}</Pill></td>
@@ -138,7 +150,7 @@ function ShopOrders({ token, tell }) {
   const meta = useMeta();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
-  const { data, pagination, loading, reload } = useList("/api/shop/orders", { page, limit: 10, status }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/shop/orders", { page, limit: 10, status }, token, tell, { poll: 30000 }); // new orders appear without a refresh
   const [busyId, setBusyId] = useState("");
   const [canAssign, setCanAssign] = useState(false);
   const [dispatchInfo, setDispatchInfo] = useState(""); // why the assign button is hidden
@@ -167,7 +179,7 @@ function ShopOrders({ token, tell }) {
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Orders</h2><p className="mt-1 text-sm text-slate-500">Accept new orders and follow their delivery. Online orders appear once they're paid.</p></div>
       <div className="flex flex-wrap items-center gap-2"><select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{meta.orderStatuses.map((s) => <option key={s} value={s}>{statusLabel(meta, s)}</option>)}</select>
         <button type="button" className="btn-secondary" onClick={async () => { try { await download("/api/shop/orders/export.csv", await token(), "my-orders.csv"); } catch (e) { tell(e.message, "error"); } }}><Download size={16}/> Export last 30 days</button></div></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No orders" detail="New orders will show up here."/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="No orders" detail="New orders will show up here."/> :
       <div className="space-y-4">{data.map((o) => {
         const d = o.delivery;
         return <article key={o._id} className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -177,7 +189,7 @@ function ShopOrders({ token, tell }) {
             <div className="flex justify-between border-t border-slate-100 pt-2 font-extrabold"><span>Order value</span><span>{money(o.subtotal)}</span></div></div>
           <div className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><div><p className="label">Deliver to</p><p className="mt-1 text-slate-700">{addressLine(o.shippingAddress)}</p>{o.shippingAddress?.phone && <p className="mt-1 text-slate-500">Phone: {o.shippingAddress.phone}</p>}{o.notes && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Note: {o.notes}</p>}</div>
             <div><p className="label">Delivery</p>{d ? <><p className="mt-1 font-semibold capitalize">{prettify(d.status)}</p><p className="text-slate-600">{d.driver ? `${d.driver.fullName}${d.driver.phone ? ` · ${d.driver.phone}` : ""}` : "Driver not assigned"}</p></> : <p className="mt-1 text-slate-500">{canAssign ? "No delivery partner yet." : "A delivery partner will be assigned soon."}</p>}
-              {!canAssign && dispatchInfo && !d && ["placed", "processing"].includes(o.orderStatus) && <p className="mt-1 text-xs text-slate-400">{dispatchInfo}</p>}
+              {!canAssign && dispatchInfo && !d && ["placed", "processing"].includes(o.orderStatus) && <p className="mt-1 text-xs text-slate-500">{dispatchInfo}</p>}
               {canAssign && ["placed", "processing"].includes(o.orderStatus) && (!d || ["assigned", "accepted", "rejected", "failed", "cancelled"].includes(d.status)) && <div className="mt-2 flex flex-wrap gap-2"><button disabled={busyId === o._id} onClick={() => setAssigning(o)} className="btn-primary px-3 py-2 text-xs">{d && d.driver && !["rejected", "failed", "cancelled"].includes(d.status) ? "Change driver" : "Assign driver"}</button>{d && ["assigned", "accepted"].includes(d.status) && <button disabled={busyId === o._id} onClick={() => unassign(o)} className="btn-secondary px-3 py-2 text-xs text-red-600">Unassign</button>}</div>}</div></div>
           {o.orderStatus === "cancelled" && (o.cancelledBy || o.cancelReason) && <p className="mt-3 text-xs text-slate-600">Cancelled by {o.cancelledBy === "customer" ? "the customer" : o.cancelledBy === "shop" ? "your shop" : "our team"}{cancelLabel(meta, o) ? <>: <b>{cancelLabel(meta, o)}</b></> : ""}{o.cancelNote ? ` (${o.cancelNote})` : ""}.</p>}
           {["placed", "processing"].includes(o.orderStatus) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
@@ -212,7 +224,7 @@ function AssignDriverModal({ order, token, tell, close, done }) {
     try { await api(`/api/shop/orders/${order._id}/assign`, { token: await token(), method: "POST", body: { driverId: d._id } }); tell(`${d.fullName} assigned to ${order.orderNumber}.`); done(); }
     catch (e) { tell(e.message, "error"); } finally { setBusy(""); }
   };
-  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Choose a delivery partner"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <div className="flex items-start justify-between"><div><h2 className="text-xl font-extrabold">Choose a delivery partner</h2><p className="mt-1 text-xs text-slate-500">Order {order.orderNumber}. They'll be notified straight away.</p></div><button onClick={close}>✕</button></div>
     <input className="input mt-4 w-full" placeholder="Search name, phone or vehicle number" value={search} onChange={(e) => setSearch(e.target.value)}/>
     <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-600"><label className="flex items-center gap-2"><input type="checkbox" checked={onlineOnly} onChange={(e) => setOnlineOnly(e.target.checked)}/> Online only</label><label className="flex items-center gap-2"><input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)}/> Include other areas</label></div>
@@ -223,7 +235,7 @@ function AssignDriverModal({ order, token, tell, close, done }) {
 
 /* ------------------------------------------------------------------- Ads */
 function Ads({ token, tell }) {
-  const { data, loading, reload } = useList("/api/shop/ads", {}, token, tell);
+  const { data, loading, reload, failed } = useList("/api/shop/ads", {}, token, tell);
   const [editing, setEditing] = useState(null);
   const [modal, setModal] = useState(false);
   const remove = async (ad) => {
@@ -233,9 +245,9 @@ function Ads({ token, tell }) {
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Advertisements</h2><p className="mt-1 text-sm text-slate-500">Ads are shown to customers after an admin approves them. Editing an ad sends it for review again.</p></div>
       <button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={16}/> New ad</button></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No advertisements" detail="Create an ad to promote your shop."/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="No advertisements" detail="Create an ad to promote your shop."/> :
       <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => <article key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        {ad.image && <img src={ad.image} className="h-40 w-full object-cover" alt=""/>}
+        {ad.image && <Img src={ad.image} className="h-40 w-full object-cover" alt=""/>}
         <div className="p-5"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold">{ad.title}</h3><Pill tone={adTone(ad.status)}>{ad.status}</Pill></div>
           {ad.description && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{ad.description}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">{(ad.placements?.length ? ad.placements : ["home"]).map((p) => <span key={p} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">{AD_PLACEMENT_LABELS[p] || p}</span>)}</div>
@@ -253,14 +265,13 @@ function AdModal({ ad, token, tell, close, done }) {
   const [locs, setLocs] = useState(ad?.targetLocations || []);
   const [placements, setPlacements] = useState(ad?.placements?.length ? ad.placements : ["home"]);
   const [product, setProduct] = useState(ad?.product || "");
-  const [myProducts, setMyProducts] = useState([]);
-  useEffect(() => { (async () => { try { setMyProducts((await api("/api/shop/products?limit=100", { token: await token() })).data || []); } catch { /* optional */ } })(); }, [token]);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   const submit = async (draft) => {
     if (!f.title.trim()) { tell("Please give the ad a title.", "error"); return; }
+    { const e = adDatesError(f.startsAt, f.endsAt); if (e) { tell(e, "error"); return; } }
     if (!ad?.image && !file && !draft) { tell("Add an image before submitting for review.", "error"); return; }
     setSaving(true);
     try {
@@ -279,19 +290,19 @@ function AdModal({ ad, token, tell, close, done }) {
     } catch (e) { tell(e.message, "error"); } finally { setSaving(false); }
   };
 
-  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Advertisement"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <h2 className="text-xl font-extrabold">{ad ? "Edit advertisement" : "New advertisement"}</h2>
     <div className="mt-5 space-y-4">
-      <div><label className="label">Title *</label><input className="input mt-1 w-full" value={f.title} onChange={set("title")}/></div>
-      <div><label className="label">Description</label><textarea rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
-      <div className="grid gap-4 sm:grid-cols-2"><div><label className="label">Starts</label><input type="date" className="input mt-1 w-full" value={f.startsAt} onChange={set("startsAt")}/></div><div><label className="label">Ends</label><input type="date" className="input mt-1 w-full" value={f.endsAt} onChange={set("endsAt")}/></div></div>
-      <div><label className="label">Show in (none = everywhere)</label><div className="mt-2 flex flex-wrap gap-2">{meta.locations.map((l) => <button type="button" key={l} onClick={() => setLocs((c) => c.includes(l) ? c.filter((x) => x !== l) : [...c, l])} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", locs.includes(l) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{l}</button>)}</div></div>
+      <div><label className="label" htmlFor="so-1">Title *</label><input id="so-1" className="input mt-1 w-full" value={f.title} onChange={set("title")}/></div>
+      <div><label className="label" htmlFor="so-2">Description</label><textarea id="so-2" rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
+      <div className="grid gap-4 sm:grid-cols-2"><div><label className="label" htmlFor="so-3">Starts</label><input id="so-3" type="date" className="input mt-1 w-full" value={f.startsAt} onChange={set("startsAt")}/></div><div><label className="label" htmlFor="so-4">Ends</label><input id="so-4" type="date" className="input mt-1 w-full" value={f.endsAt} onChange={set("endsAt")}/></div></div>
+      <div><label className="label">Show in (none = everywhere)</label><NameMulti kind="locations" values={locs} onChange={setLocs}/></div>
       <div><label className="label">Where should it appear?</label><div className="mt-2"><PlacementPicker value={placements} onChange={setPlacements}/></div></div>
-      <div><label className="label">Link to one of your products (optional)</label><select className="input mt-1 w-full" value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Link to my shop</option>{myProducts.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></div>
-      <div><label className="label">Image</label>{ad?.image && !file && <img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
+      <div><label className="label" htmlFor="so-5">Link to one of your products (optional)</label><EntityPicker id="so-5" path="/api/shop/products" fixed={NO_FILTER} token={token} value={product} onChange={setProduct} label={(p) => p.name} emptyLabel="Link to my shop" selectedText="Linked product" placeholder="Search your products" className="mt-1" ariaLabel="Link to one of your products"/></div>
+      <div><label className="label">Image</label>{ad?.image && !file && <Img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
         <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></div>
     </div>
-    <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} onClick={() => submit(true)} className="btn-secondary">Save draft</button><button disabled={saving} onClick={() => submit(false)} className="btn-primary">{saving ? "Saving..." : "Submit for review"}</button></div>
+    <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} aria-busy={saving} onClick={() => submit(true)} className="btn-secondary">Save draft</button><button disabled={saving} aria-busy={saving} onClick={() => submit(false)} className="btn-primary">{saving ? "Saving..." : "Submit for review"}</button></div>
   </div></div>;
 }
 
@@ -337,22 +348,22 @@ function Payouts({ token, tell }) {
         <p className="mt-1 text-sm text-slate-500">{u.orders ? `${u.orders} delivered orders (${money(u.codAmount)} of it was cash on delivery) are waiting. Ask the store team to settle them now.` : "Nothing to request yet. Delivered and paid orders show up here."}</p>
         {openRequest ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">Request sent {day(openRequest.createdAt)}. You'll get a notification when it's paid.</p> : <>
           <input className="input mt-4 w-full" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)}/>
-          <button disabled={busy || !info.canRequest || !info.payoutAccount} onClick={request} className="btn-primary mt-3">Request payout</button>
+          <button disabled={busy || !info.canRequest || !info.payoutAccount} aria-busy={busy} onClick={request} className="btn-primary mt-3">Request payout</button>
           {!info.payoutAccount && <p className="mt-2 text-xs text-red-600">Add your payout account first.</p>}</>}
         {info.requests.filter((r) => r.status !== "open").slice(0, 3).map((r) => <p key={r._id} className="mt-3 text-xs text-slate-500">{day(r.createdAt)} · {r.status}{r.resolutionNote ? ` — ${r.resolutionNote}` : ""}</p>)}</div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6"><div className="flex items-center justify-between"><h3 className="font-extrabold">Where we pay you</h3>{!editAccount && <button onClick={() => { setAcct({}); setEditAccount(true); }} className="btn-secondary px-3 py-2 text-xs">{info.payoutAccount ? "Change" : "Add account"}</button>}</div>
-        {!editAccount ? (info.payoutAccount ? <div className="mt-3 text-sm text-slate-600">{info.payoutAccount.method === "upi" ? <p><b>UPI:</b> {info.payoutAccount.upiId}</p> : <><p><b>{info.payoutAccount.accountHolder}</b></p><p>{info.payoutAccount.bankName ? `${info.payoutAccount.bankName} · ` : ""}{info.payoutAccount.accountNumber} · {info.payoutAccount.ifsc}</p></>}</div> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No payout account yet — we can't send your money without one.</p>)
-          : <form onSubmit={saveAccount} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEditAccount(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
+        {!editAccount ? (info.payoutAccount ? <div className="mt-3 text-sm text-slate-600">{info.payoutAccount.method === "upi" ? <p><b>UPI:</b> {maskUpi(info.payoutAccount.upiId)}</p> : <><p><b>{info.payoutAccount.accountHolder}</b></p><p>{info.payoutAccount.bankName ? `${info.payoutAccount.bankName} · ` : ""}{maskTail(info.payoutAccount.accountNumber)} · {info.payoutAccount.ifsc}</p></>}</div> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No payout account yet — we can't send your money without one.</p>)
+          : <form onSubmit={saveAccount} className="mt-4 space-y-4"><PayoutFields f={acct} set={setA}/><div className="flex gap-2"><button disabled={busy || !acct.method} aria-busy={busy} className="btn-primary px-4 py-2">Save</button><button type="button" onClick={() => setEditAccount(false)} className="btn-secondary px-4 py-2">Cancel</button></div></form>}</div>
     </div>
 
     <div className="mb-3 mt-8 flex items-center justify-between"><h3 className="font-extrabold">Settlement history</h3><button onClick={exp} className="btn-secondary px-3 py-2 text-xs"><Download size={14}/> Export CSV</button></div>
-    {list.loading ? <Loading/> : !list.data.length ? <Empty title="No payouts yet" detail="Settlements appear here after your orders are delivered and reconciled."/> :
+    {list.failed ? <ErrorState onRetry={list.reload}/> : list.loading ? <Loading/> : !list.data.length ? <Empty title="No payouts yet" detail="Settlements appear here after your orders are delivered and reconciled."/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Period</th><th className="px-5 py-4">Orders</th><th className="px-5 py-4">Sales</th><th className="px-5 py-4">Commission</th><th className="px-5 py-4">Adjustment</th><th className="px-5 py-4">You get</th><th className="px-5 py-4">Status</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{list.data.map((s) => <tr key={s._id}><td className="px-5 py-4"><button onClick={() => view(s)} className="font-semibold text-indigo-600">{day(s.periodFrom)} – {day(s.periodTo)}</button></td><td className="px-5 py-4">{s.ordersCount}</td><td className="px-5 py-4">{money(s.grossSales)}</td><td className="px-5 py-4">{money(s.commission)}</td><td className="px-5 py-4">{s.adjustment ? <span title={s.adjustmentNote}>{money(s.adjustment)}</span> : "—"}</td><td className="px-5 py-4 font-bold">{money(s.netPayable)}</td>
           <td className="px-5 py-4"><Pill tone={settleTone(s.status)}>{s.status}</Pill>{s.status === "paid" && <p className="mt-1 text-xs text-slate-500">{day(s.paidAt)}{s.reference ? ` · ${s.reference}` : ""}</p>}</td></tr>)}</tbody></table></div></div>}
-    {detail && <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">Settlement details</h2><button onClick={() => setDetail(null)}>✕</button></div>
+    {detail && <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={() => setDetail(null)} label="Settlement details"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">Settlement details</h2><button onClick={() => setDetail(null)}>✕</button></div>
       <p className="mt-1 text-sm text-slate-500">{day(detail.periodFrom)} – {day(detail.periodTo)} · {detail.ordersCount} orders · <Pill tone={settleTone(detail.status)}>{detail.status}</Pill></p>
       <div className="mt-4 space-y-1 text-sm"><div className="flex justify-between"><span>Sales</span><b>{money(detail.grossSales)}</b></div><div className="flex justify-between"><span>Commission ({+(detail.commissionRate * 100).toFixed(2)}%)</span><b>− {money(detail.commission)}</b></div>{detail.adjustment ? <div className="flex justify-between"><span>Adjustment{detail.adjustmentNote ? ` (${detail.adjustmentNote})` : ""}</span><b>{money(detail.adjustment)}</b></div> : null}{detail.refundDeduction ? <div className="flex justify-between"><span>Refunds paid to customers</span><b>− {money(detail.refundDeduction)}</b></div> : null}<div className="flex justify-between border-t border-slate-100 pt-2 text-base"><span>You get</span><b>{money(detail.netPayable)}</b></div></div>
       <div className="mt-4 max-h-56 space-y-1 overflow-y-auto text-xs text-slate-600">{(detail.orders || []).map((o) => <div key={o._id} className="flex justify-between"><span>{o.orderNumber} · {day(o.deliveredAt)}</span><span>{money(o.subtotal)}{o.paymentMethod === "cod" ? " · COD" : ""}</span></div>)}</div></div></div>}
@@ -381,17 +392,17 @@ function Profile({ token, tell, shop, refreshMe }) {
   return <form onSubmit={submit} className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6">
     <h2 className="text-2xl font-extrabold">Shop profile</h2>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <div><label className="label">Shop name</label><input required className="input mt-1 w-full" value={f.name} onChange={set("name")}/></div>
-      <div><label className="label">Phone</label><input required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
-      <div><label className="label">Email</label><input type="email" className="input mt-1 w-full" value={f.email} onChange={set("email")}/></div>
-      <div><label className="label">Location</label><select className="input mt-1 w-full" value={f.location} onChange={set("location")}>{meta.locations.map((l) => <option key={l}>{l}</option>)}</select></div>
-      <div className="sm:col-span-2"><label className="label">Address</label><input className="input mt-1 w-full" value={f.addressLine} onChange={set("addressLine")}/></div>
-      <div><label className="label">Landmark</label><input className="input mt-1 w-full" value={f.landmark} onChange={set("landmark")}/></div>
-      <div className="sm:col-span-2"><label className="label">Hours note <span className="font-normal text-slate-400">(optional text shown on your shop page)</span></label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="Closed on Sundays"/></div>
+      <div><label className="label" htmlFor="so-6">Shop name</label><input id="so-6" required className="input mt-1 w-full" value={f.name} onChange={set("name")}/></div>
+      <div><label className="label" htmlFor="so-7">Phone</label><input id="so-7" required className="input mt-1 w-full" value={f.phone} onChange={set("phone")}/></div>
+      <div><label className="label" htmlFor="so-8">Email</label><input id="so-8" type="email" className="input mt-1 w-full" value={f.email} onChange={set("email")}/></div>
+      <div><label className="label" htmlFor="shop-location">Location</label><NameSelect kind="locations" id="shop-location" value={f.location} onChange={(v) => setF((s) => ({ ...s, location: v }))}/></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor="so-9">Address</label><input id="so-9" className="input mt-1 w-full" value={f.addressLine} onChange={set("addressLine")}/></div>
+      <div><label className="label" htmlFor="so-10">Landmark</label><input id="so-10" className="input mt-1 w-full" value={f.landmark} onChange={set("landmark")}/></div>
+      <div className="sm:col-span-2"><label className="label">Hours note <span className="font-normal text-slate-500">(optional text shown on your shop page)</span></label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="Closed on Sundays"/></div>
       <HoursEditor value={sched} onChange={setSched}/>
-      <div className="sm:col-span-2"><label className="label">About</label><textarea rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
-      <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor="so-11">About</label><textarea id="so-11" rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
+      <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <Img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
     </div>
-    <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
+    <button disabled={saving} aria-busy={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
   </form>;
 }

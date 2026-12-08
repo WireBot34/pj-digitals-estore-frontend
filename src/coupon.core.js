@@ -12,11 +12,12 @@ const PKEY = "pj_points";
 export const getUsePoints = () => { try { return sessionStorage.getItem(PKEY) === "1"; } catch { return false; } };
 export const setUsePoints = (on) => { try { if (on) sessionStorage.setItem(PKEY, "1"); else sessionStorage.removeItem(PKEY); } catch { /* private mode */ } };
 
-/** The quote URL, with the address, coupon and/or points flag when there are any. */
-export const quotePath = ({ addressId, coupon, points } = {}) => {
+/** The quote URL, with the address (or typed area), coupon and/or points flag when there are any. */
+export const quotePath = ({ addressId, location, coupon, points } = {}) => {
   const q = [];
   if (points) q.push("points=1");
   if (addressId) q.push(`addressId=${encodeURIComponent(addressId)}`);
+  else if (location) q.push(`location=${encodeURIComponent(String(location).trim())}`); // a new address: its area decides the delivery fee
   if (coupon) q.push(`coupon=${encodeURIComponent(cleanCode(coupon))}`);
   return `/api/orders/quote${q.length ? `?${q.join("&")}` : ""}`;
 };

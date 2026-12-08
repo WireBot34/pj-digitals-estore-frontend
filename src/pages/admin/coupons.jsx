@@ -1,3 +1,4 @@
+import { NameMulti } from "../../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, Edit3, History, Plus, Search, Trash2, X } from "lucide-react";
 import { useMeta } from "../../meta";
@@ -60,8 +61,8 @@ export function CouponsAdmin({ token, tell }) {
           <td className="px-5 py-3"><Pill tone={tone}>{label}</Pill></td>
           <td className="px-5 py-3 text-right"><span className="inline-flex gap-1">
             <button onClick={() => showHistory(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Who used it"><History size={15}/></button>
-            <button disabled={busy} onClick={() => edit(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Edit"><Edit3 size={15}/></button>
-            <button disabled={busy || c.usedCount > 0} onClick={() => window.confirm(`Delete ${c.code}?`) && call(`/api/admin/coupons/${c._id}`, "DELETE", undefined, "Coupon deleted.")} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50 disabled:opacity-30" title={c.usedCount > 0 ? "Used coupons are kept; switch it off instead" : "Delete"}><Trash2 size={15}/></button>
+            <button disabled={busy} aria-busy={busy} onClick={() => edit(c)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Edit"><Edit3 size={15}/></button>
+            <button disabled={busy || c.usedCount > 0} aria-busy={busy} onClick={() => window.confirm(`Delete ${c.code}?`) && call(`/api/admin/coupons/${c._id}`, "DELETE", undefined, "Coupon deleted.")} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50 disabled:opacity-30" title={c.usedCount > 0 ? "Used coupons are kept; switch it off instead" : "Delete"}><Trash2 size={15}/></button>
           </span></td></tr>; })}
       </Table>}
     {form && <Modal title={form.id ? `Edit ${form.code}` : "New coupon"} close={() => setForm(null)} wide>
@@ -79,7 +80,7 @@ export function CouponsAdmin({ token, tell }) {
         <RulePicker form={form} setForm={setForm} categories={(meta.categories || []).map((c) => (typeof c === "string" ? c : c.name))} token={token}/>
         <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.firstOrderOnly} onChange={set("firstOrderOnly")}/> First order only</label>
         <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.isActive} onChange={set("isActive")}/> Active</label>
-        <button disabled={busy || !form.code.trim() || (form.type !== "freeship" && !String(form.value).trim())} className="btn-primary sm:col-span-2"><Check size={16}/> Save coupon</button>
+        <button disabled={busy || !form.code.trim() || (form.type !== "freeship" && !String(form.value).trim())} aria-busy={busy} className="btn-primary sm:col-span-2"><Check size={16}/> Save coupon</button>
       </form></Modal>}
     {history && <Modal title={`Uses of ${history.code}`} subtitle={history.loading ? "Loading…" : `${history.totals.uses} use${history.totals.uses === 1 ? "" : "s"} · ₹${history.totals.goodsDiscount.toFixed(2)} off goods${history.totals.shippingDiscount ? ` · ₹${history.totals.shippingDiscount.toFixed(2)} delivery waived` : ""} (paid by the platform)`} close={() => setHistory(null)} wide>
       {!history.loading && (history.rows.length === 0 ? <p className="text-sm text-slate-500">Nobody has used this coupon yet.</p> :
@@ -101,11 +102,10 @@ function RulePicker({ form, setForm, categories, token }) {
     if (q.trim().length < 2) return;
     try { setFound(((await api(`/api/products?search=${encodeURIComponent(q.trim())}&limit=8`)).data || []).filter((p) => !form.products?.some((x) => x._id === p._id))); } catch { setFound([]); }
   };
-  const toggleCat = (c) => setForm((f) => ({ ...f, categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c] }));
   return <fieldset className="sm:col-span-2 rounded-xl border border-slate-200 p-4">
     <legend className="px-1 text-sm font-semibold">Limit it (optional)</legend>
     <p className="text-xs text-slate-500">Leave everything empty and the coupon works on the whole cart for any customer. The discount, and the minimum cart, count only the items it applies to.</p>
-    {categories.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-slate-600">Only these categories</p><div className="mt-1 flex flex-wrap gap-2">{categories.map((c) => <button type="button" key={c} onClick={() => toggleCat(c)} aria-pressed={form.categories.includes(c)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${form.categories.includes(c) ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-200 text-slate-600"}`}>{c}</button>)}</div></div>}
+    {categories.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-slate-600">Only these categories</p><div className="mt-1"><NameMulti kind="categories" values={form.categories} onChange={(v) => setForm((f) => ({ ...f, categories: v }))}/></div></div>}
     <div className="mt-3"><p className="text-xs font-semibold text-slate-600">Only these products</p>
       <div className="mt-1 flex flex-wrap gap-2">{(form.products || []).map((p) => <span key={p._id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs">{p.name}<button type="button" aria-label={`Remove ${p.name}`} onClick={() => setForm((f) => ({ ...f, products: f.products.filter((x) => x._id !== p._id) }))}><X size={12}/></button></span>)}</div>
       <div className="mt-2 flex gap-2"><input className="input min-w-0 flex-1 py-1.5 text-sm" placeholder="Search a product by name" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(); } }}/><button type="button" onClick={search} className="btn-secondary px-3 py-1.5 text-xs"><Search size={14}/> Search</button></div>

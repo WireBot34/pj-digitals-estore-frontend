@@ -1,18 +1,23 @@
+import { adDatesError } from "../../input.core";
+import { NameMulti } from "../../NamePicker";
 import React, { useCallback, useEffect, useState } from "react";
 import { Edit3, ImagePlus, Plus, Trash2, Truck } from "lucide-react";
 import { api, money, qs } from "../../api";
 import { useMeta } from "../../meta";
-import { SEASONS } from "../../theme";
+import { FestivalsAdmin } from "./festivals";
+import { enabledToSave } from "../../festivals.core";
 import { AD_PLACEMENT_LABELS } from "../../ads";
 import { useList } from "../../useList";
-import { Empty, Loading, Pager, Pill, cx, prettify } from "../../ui";
+import { EntityPicker } from "../../EntityPicker";
+import { onlineFirst } from "../../entitypick.core";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, prettify, Img } from "../../ui";
 import { Field, Modal, SectionHead, Seg, Stat, Table, day, statusTone, when } from "./common";
 
 /* ------------------------------------------------------------------- Ads */
 export function AdsAdmin({ token, tell }) {
   const [status, setStatus] = useState("pending");
   const [page, setPage] = useState(1);
-  const { data, pagination, loading, reload } = useList("/api/admin/ads", { status, page, limit: 12 }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/ads", { status, page, limit: 12 }, token, tell);
   const [editing, setEditing] = useState(null);
   const moderate = async (ad, next) => {
     let reason;
@@ -23,12 +28,12 @@ export function AdsAdmin({ token, tell }) {
   return <>
     <SectionHead title="Advertisements" detail="Create ads for any shop, choose where they appear, boost with priority and watch impressions and clicks. Shop-submitted ads wait here for approval."><button onClick={() => setEditing("new")} className="btn-primary"><Plus size={16}/> New ad</button></SectionHead>
     <div className="mb-4"><Seg options={[["", "All"], "pending", "approved", "rejected", "draft"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/></div>
-    {loading ? <Loading/> : data.length ? <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => {
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => {
       const ctr = ad.impressions ? ((ad.clicks / ad.impressions) * 100).toFixed(1) : "0.0";
-      return <div key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{ad.image && <img src={ad.image} alt={ad.title} className="h-40 w-full object-cover"/>}
+      return <div key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{ad.image && <Img src={ad.image} alt={ad.title} className="h-40 w-full object-cover"/>}
         <div className="p-5"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold">{ad.title}</h3><Pill tone={statusTone(ad.status)}>{ad.status}</Pill></div>
           {ad.liveState && (ad.liveState.live ? <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">● Live on the storefront</p> : <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"><p className="font-bold">Not showing to customers:</p><ul className="ml-4 list-disc">{ad.liveState.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>)}{ad.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{ad.description}</p>}
-          <p className="mt-2 text-xs text-slate-400">{ad.shop?.name} · {ad.targetLocations?.length ? ad.targetLocations.join(", ") : "All locations"} · {day(ad.startsAt)}{ad.endsAt ? ` → ${day(ad.endsAt)}` : ""}</p>
+          <p className="mt-2 text-xs text-slate-500">{ad.shop?.name} · {ad.targetLocations?.length ? ad.targetLocations.join(", ") : "All locations"} · {day(ad.startsAt)}{ad.endsAt ? ` → ${day(ad.endsAt)}` : ""}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">{(ad.placements?.length ? ad.placements : ["home"]).map((p) => <span key={p} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">{AD_PLACEMENT_LABELS[p] || p}</span>)}{ad.priority ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Priority {ad.priority}</span> : null}</div>
           <p className="mt-3 text-xs text-slate-500">👁 {ad.impressions || 0} views · 👆 {ad.clicks || 0} clicks · CTR {ctr}%</p>
           {ad.rejectionReason && <p className="mt-2 text-xs text-red-600">Rejected: {ad.rejectionReason}</p>}
@@ -39,6 +44,10 @@ export function AdsAdmin({ token, tell }) {
   </>;
 }
 
+const APPROVED = { status: "approved" };
+const shopLabel = (s) => [s.name, s.location].filter(Boolean).join(" · ");
+const driverLabel = (d) => `${d.fullName} · ${d.isAvailable ? "online" : "offline"}${d.serviceLocations?.length ? ` · ${d.serviceLocations.join("/")}` : ""}`;
+
 export const PLACEMENTS = ["home", "catalogue", "shops", "product"];
 
 /** Placement checkboxes shared by the admin and shop-owner ad forms. */
@@ -48,17 +57,17 @@ export function PlacementPicker({ value, onChange }) {
 
 function AdForm({ ad, token, tell, close, done }) {
   const meta = useMeta();
-  const [shops, setShops] = useState([]);
   const [f, setF] = useState({ shop: ad?.shop?._id || "", title: ad?.title || "", description: ad?.description || "", startsAt: ad?.startsAt?.slice(0, 10) || "", endsAt: ad?.endsAt?.slice(0, 10) || "", priority: ad?.priority ?? 0, status: ad?.status || "approved", product: ad?.product || "" });
   const [placements, setPlacements] = useState(ad?.placements?.length ? ad.placements : ["home"]);
   const [locs, setLocs] = useState(ad?.targetLocations || []);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
-  useEffect(() => { (async () => { try { setShops((await api("/api/admin/shops" + qs({ status: "approved", limit: 100 }), { token: await token() })).data || []); } catch { /* optional */ } })(); }, [token]);
   const submit = async (e) => {
     e.preventDefault();
+    if (!f.shop) { tell("Choose a shop for this ad.", "error"); return; }
     if (!ad && !file) { tell("Add an image for the ad.", "error"); return; }
+    { const e = adDatesError(f.startsAt, f.endsAt); if (e) { tell(e, "error"); return; } }
     setBusy(true);
     try {
       const fd = new FormData();
@@ -76,7 +85,7 @@ function AdForm({ ad, token, tell, close, done }) {
   };
   return <Modal wide title={ad ? "Edit advertisement" : "New advertisement"} close={close}><form onSubmit={submit} className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Shop *"><select required className="input w-full" value={f.shop} onChange={set("shop")}><option value="">Choose a shop</option>{shops.map((s) => <option key={s._id} value={s._id}>{s.name} · {s.location}</option>)}{ad?.shop && !shops.some((s) => s._id === ad.shop._id) && <option value={ad.shop._id}>{ad.shop.name}</option>}</select></Field>
+      <Field label="Shop *"><EntityPicker path="/api/admin/shops" fixed={APPROVED} token={token} value={f.shop} picked={ad?.shop} onChange={(id) => setF((s) => ({ ...s, shop: id }))} label={shopLabel} placeholder="Search shops by name" ariaLabel="Shop"/></Field>
       <Field label="Status"><select className="input w-full" value={f.status} onChange={set("status")}>{["approved", "pending", "draft", "rejected"].map((s) => <option key={s}>{s}</option>)}</select></Field>
       <Field label="Title *" className="sm:col-span-2"><input required className="input w-full" value={f.title} onChange={set("title")}/></Field>
       <Field label="Description" className="sm:col-span-2"><textarea rows="2" className="input w-full" value={f.description} onChange={set("description")}/></Field>
@@ -85,9 +94,9 @@ function AdForm({ ad, token, tell, close, done }) {
       <Field label="Links to product id (optional)" hint="Empty = links to the shop"><input className="input w-full" value={f.product} onChange={set("product")}/></Field>
     </div>
     <Field label="Where should it appear?"><PlacementPicker value={placements} onChange={setPlacements}/></Field>
-    <Field label="Locations (none = everywhere)"><div className="flex flex-wrap gap-2">{meta.locations.map((l) => <button type="button" key={l} onClick={() => setLocs((c) => c.includes(l) ? c.filter((x) => x !== l) : [...c, l])} className={cx("rounded-full border px-3 py-1.5 text-xs font-bold", locs.includes(l) ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>{l}</button>)}</div></Field>
-    <Field label="Image">{ad?.image && !file && <img src={ad.image} className="mb-2 h-24 rounded-lg object-cover" alt=""/>}<label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></Field>
-    <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : ad ? "Save changes" : "Create ad"}</button></div></form></Modal>;
+    <Field label="Locations (none = everywhere)"><NameMulti kind="locations" values={locs} onChange={setLocs}/></Field>
+    <Field label="Image">{ad?.image && !file && <Img src={ad.image} className="mb-2 h-24 rounded-lg object-cover" alt=""/>}<label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></Field>
+    <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : ad ? "Save changes" : "Create ad"}</button></div></form></Modal>;
 }
 
 /* ------------------------------------------------------------ Deliveries */
@@ -97,26 +106,27 @@ export function DeliveriesAdmin({ token, tell, manageDriver }) {
   const [tab, setTab] = useState("unassigned");
   const [page, setPage] = useState(1);
   const params = tab === "unassigned" ? { unassigned: "true", page, limit: 15 } : { status: tab === "all" ? "" : tab, page, limit: 15 };
-  const { data, pagination, loading, reload } = useList("/api/admin/deliveries", params, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/deliveries", params, token, tell);
   const [assigning, setAssigning] = useState(null);
 
   const override = async (job) => {
-    const status = window.prompt("Set status to: picked_up, on_the_way, delivered or failed", "delivered");
+    const status = (window.prompt("Set status to: picked_up, on_the_way, delivered or failed", "delivered") || "").trim().toLowerCase();
     if (!status) return;
+    if (!["picked_up", "on_the_way", "delivered", "failed"].includes(status)) { tell("Use one of: picked_up, on_the_way, delivered, failed.", "error"); return; }
     const note = window.prompt("Note (why are you overriding the driver?)", "Updated by admin");
     if (note === null) return;
     try { await api(`/api/admin/deliveries/${job._id}/status`, { token: await token(), method: "PUT", body: { status: status.trim(), note } }); tell("Delivery updated."); await reload(); } catch (e) { tell(e.message, "error"); }
   };
-  const cancel = async (job) => { const reason = window.prompt("Reason for cancelling this delivery?"); if (reason === null) return; try { await api(`/api/admin/deliveries/${job._id}/cancel`, { token: await token(), method: "PUT", body: { reason } }); tell("Delivery cancelled."); await reload(); } catch (e) { tell(e.message, "error"); } };
+  const cancel = async (job) => { const reason = (window.prompt("Reason for cancelling this delivery?") || "").trim(); if (!reason) { tell("A reason is needed to cancel a delivery.", "error"); return; } try { await api(`/api/admin/deliveries/${job._id}/cancel`, { token: await token(), method: "PUT", body: { reason } }); tell("Delivery cancelled."); await reload(); } catch (e) { tell(e.message, "error"); } };
 
   return <>
     <SectionHead title="Deliveries" detail="Dispatch orders that are ready, follow every active job, and step in when a driver can't update the status himself."/>
     <div className="mb-4"><Seg options={[["unassigned", "Needs a driver"], ["assigned", "Waiting for driver"], ["accepted", "Accepted"], ["picked_up", "Picked up"], ["on_the_way", "On the way"], ["delivered", "Delivered"], ["failed", "Failed"], ["all", "All"]]} value={tab} onChange={(t) => { setTab(t); setPage(1); }}/></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={tab === "unassigned" ? "Every ready order has a driver." : "No deliveries in this state."}/> : tab === "unassigned" ?
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={tab === "unassigned" ? "Every ready order has a driver." : "No deliveries in this state."}/> : tab === "unassigned" ?
       <Table head={["Order", "Shop", "Total", "Payment", "Placed", "Actions"]}>{data.map((o) => <tr key={o._id}><td className="px-5 py-4 font-bold">{o.orderNumber}</td><td className="px-5 py-4 text-slate-500">{o.shop?.name || "Platform"}</td><td className="px-5 py-4 font-bold">{money(o.totalAmount)}</td><td className="px-5 py-4"><Pill tone={o.paymentStatus === "paid" ? "green" : "amber"}>{o.paymentMethod === "cod" ? "COD" : o.paymentStatus}</Pill></td><td className="px-5 py-4 text-slate-500">{when(o.createdAt)}</td><td className="px-5 py-4"><div className="flex justify-end"><button onClick={() => setAssigning(o)} className="btn-primary px-3 py-2 text-xs"><Truck size={14}/> Assign driver</button></div></td></tr>)}</Table> :
       <Table min={900} head={["Order", "Route", "Driver", "COD", "Status", "Updated", "Actions"]}>{data.map((j) => <tr key={j._id}>
-        <td className="px-5 py-4"><p className="font-bold">{j.order?.orderNumber}</p><p className="text-xs text-slate-400">{money(j.order?.totalAmount)}</p></td><td className="px-5 py-4 text-xs text-slate-500"><p>{j.shop?.name || j.pickup?.name}</p><p>→ {j.drop?.fullName}, {j.drop?.location || j.drop?.city}</p></td>
-        <td className="px-5 py-4">{j.driver ? <button onClick={() => manageDriver?.(j.driver)} className="text-left hover:text-indigo-600"><p className="font-bold">{j.driver.fullName}</p><p className="text-xs text-slate-400">{j.driver.phone}</p></button> : "—"}</td><td className="px-5 py-4">{j.codAmount ? money(j.codAmount) : "—"}</td><td className="px-5 py-4"><Pill tone={jobTone(j.status)}>{prettify(j.status)}</Pill>{j.failureReason && <p className="mt-1 text-xs text-red-600">{j.failureReason}</p>}</td><td className="px-5 py-4 text-slate-500">{when(j.updatedAt)}</td>
+        <td className="px-5 py-4"><p className="font-bold">{j.order?.orderNumber}</p><p className="text-xs text-slate-500">{money(j.order?.totalAmount)}</p></td><td className="px-5 py-4 text-xs text-slate-500"><p>{j.shop?.name || j.pickup?.name}</p><p>→ {j.drop?.fullName}, {j.drop?.location || j.drop?.city}</p></td>
+        <td className="px-5 py-4">{j.driver ? <button onClick={() => manageDriver?.(j.driver)} className="text-left hover:text-indigo-600"><p className="font-bold">{j.driver.fullName}</p><p className="text-xs text-slate-500">{j.driver.phone}</p></button> : "—"}</td><td className="px-5 py-4">{j.codAmount ? money(j.codAmount) : "—"}</td><td className="px-5 py-4"><Pill tone={jobTone(j.status)}>{prettify(j.status)}</Pill>{j.failureReason && <p className="mt-1 text-xs text-red-600">{j.failureReason}</p>}</td><td className="px-5 py-4 text-slate-500">{when(j.updatedAt)}</td>
         <td className="px-5 py-4"><div className="flex justify-end gap-2">{["assigned", "accepted", "picked_up", "on_the_way"].includes(j.status) && <><button onClick={() => override(j)} className="btn-secondary px-3 py-2 text-xs">Override</button><button onClick={() => cancel(j)} className="btn-secondary px-3 py-2 text-xs text-red-600">Cancel</button></>}{["failed", "rejected", "cancelled"].includes(j.status) && j.order && <button onClick={() => setAssigning({ _id: j.order._id, orderNumber: j.order.orderNumber, shop: j.shop })} className="btn-secondary px-3 py-2 text-xs">Re-assign</button>}</div></td></tr>)}</Table>}
     <Pager pagination={pagination} onPage={setPage}/>
     {assigning && <AssignDriver order={assigning} token={token} tell={tell} close={() => setAssigning(null)} done={() => { setAssigning(null); reload(); }}/>}
@@ -124,24 +134,22 @@ export function DeliveriesAdmin({ token, tell, manageDriver }) {
 }
 
 export function AssignDriver({ order, token, tell, close, done }) {
-  const [drivers, setDrivers] = useState(null);
   const [driverId, setDriverId] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { (async () => { try { setDrivers((await api("/api/admin/delivery-partners" + qs({ status: "approved", limit: 100 }), { token: await token() })).data || []); } catch (e) { tell(e.message, "error"); setDrivers([]); } })(); }, [token, tell]);
   const submit = async (e) => { e.preventDefault(); setBusy(true); try { await api("/api/admin/deliveries", { token: await token(), method: "POST", body: { orderId: order._id, driverId } }); tell("Delivery partner assigned."); done(); } catch (err) { tell(err.message, "error"); } finally { setBusy(false); } };
   return <Modal title="Assign delivery partner" subtitle={`Order ${order.orderNumber}${order.shop?.name ? ` · pickup from ${order.shop.name}` : ""}`} close={close}><form onSubmit={submit}>
-    {drivers === null ? <Loading/> : drivers.length ? <select required className="input w-full" value={driverId} onChange={(e) => setDriverId(e.target.value)}><option value="">Select a driver</option>{[...drivers].sort((a, b) => Number(b.isAvailable) - Number(a.isAvailable)).map((d) => <option key={d._id} value={d._id}>{d.fullName} · {d.isAvailable ? "online" : "offline"}{d.serviceLocations?.length ? ` · ${d.serviceLocations.join("/")}` : ""}</option>)}</select> : <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">No approved delivery partners yet.</p>}
-    <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || !driverId} className="btn-primary">{busy ? "Assigning..." : "Assign"}</button></div></form></Modal>;
+    <EntityPicker path="/api/admin/delivery-partners" fixed={APPROVED} token={token} value={driverId} onChange={setDriverId} label={driverLabel} sortRows={onlineFirst} placeholder="Search delivery partners by name" ariaLabel="Delivery partner"/>
+    <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || !driverId} aria-busy={busy} className="btn-primary">{busy ? "Assigning..." : "Assign"}</button></div></form></Modal>;
 }
 
 /* -------------------------------------------------------------- Activity */
 export function Activity({ token, tell }) {
   const [page, setPage] = useState(1);
   const [prefix, setPrefix] = useState("");
-  const { data, pagination, loading } = useList("/api/admin/activity-logs", { page, limit: 40, action: prefix }, token, tell);
+  const { data, pagination, loading, failed, reload } = useList("/api/admin/activity-logs", { page, limit: 40, action: prefix }, token, tell);
   return <>
     <SectionHead title="Activity log" detail="Every admin action (and every action taken while acting as a shop or driver) is recorded here."><Seg options={[["", "All"], ["shop", "Shops"], ["driver", "Drivers"], ["settlement", "Payouts"], ["ad", "Ads"], ["order", "Orders"], ["settings", "Settings"], ["user", "Users"]]} value={prefix} onChange={(p) => { setPrefix(p); setPage(1); }}/></SectionHead>
-    {loading ? <Loading/> : data.length ? <Table head={["When", "Who", "Action", "Target", "Details"]}>{data.map((l) => <tr key={l._id}><td className="whitespace-nowrap px-5 py-3 text-slate-500">{when(l.createdAt)}</td><td className="px-5 py-3 font-bold">{l.actorName || "—"}</td><td className="px-5 py-3"><Pill tone="blue">{l.action}</Pill></td><td className="px-5 py-3 text-xs text-slate-500">{l.targetType}{l.targetId ? ` ${String(l.targetId).slice(-6)}` : ""}</td><td className="max-w-xs truncate px-5 py-3 text-xs text-slate-400">{l.meta ? JSON.stringify(l.meta) : ""}</td></tr>)}</Table> : <Empty title="No activity" detail="Nothing recorded yet."/>}
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <Table head={["When", "Who", "Action", "Target", "Details"]}>{data.map((l) => <tr key={l._id}><td className="whitespace-nowrap px-5 py-3 text-slate-500">{when(l.createdAt)}</td><td className="px-5 py-3 font-bold">{l.actorName || "—"}</td><td className="px-5 py-3"><Pill tone="blue">{l.action}</Pill></td><td className="px-5 py-3 text-xs text-slate-500">{l.targetType}{l.targetId ? ` ${String(l.targetId).slice(-6)}` : ""}</td><td className="max-w-xs truncate px-5 py-3 text-xs text-slate-500">{l.meta ? JSON.stringify(l.meta) : ""}</td></tr>)}</Table> : <Empty title="No activity" detail="Nothing recorded yet."/>}
     <Pager pagination={pagination} onPage={setPage}/></>;
 }
 
@@ -156,21 +164,19 @@ const SETTING_FIELDS = [
   ["lowStockLevel", "Low-stock alert level", "Products at or below this are flagged.", "number", { min: 0, step: 1 }],
 ];
 
-const THEME_CHOICES = [["auto", "Automatic (by date)"], ["off", "Off: always the normal colours"], ...SEASONS.map((x) => [x.id, `Always on: ${x.label}`])];
-const prettyBuiltIn = (x) => { const f = (d) => new Date(2000, Number(d.slice(0, 2)) - 1, Number(d.slice(3))).toLocaleDateString("en-IN", { day: "numeric", month: "short" }); return `${f(x.from)} to ${f(x.to)}`; };
 
 export function SettingsAdmin({ token, tell }) {
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { try { const d = (await api("/api/admin/settings", { token: await token() })).data; setS({ ...d, commissionPct: +(d.commissionRate * 100).toFixed(2), taxPct: +(d.taxRate * 100).toFixed(2), dates: (() => { try { return d.seasonDates ? JSON.parse(d.seasonDates) : {}; } catch { return {}; } })() }); } catch (e) { tell(e.message, "error"); } }, [token, tell]);
+  const load = useCallback(async () => { try { const d = (await api("/api/admin/settings", { token: await token() })).data; setS({ ...d, commissionPct: +(d.commissionRate * 100).toFixed(2), taxPct: +(d.taxRate * 100).toFixed(2), dates: (() => { try { return d.seasonDates ? JSON.parse(d.seasonDates) : {}; } catch { return {}; } })(), enabled: (() => { try { return d.festivalsEnabled ? JSON.parse(d.festivalsEnabled) : {}; } catch { return {}; } })(), greet: (() => { try { return d.festivalGreetings ? JSON.parse(d.festivalGreetings) : {}; } catch { return {}; } })() }); } catch (e) { tell(e.message, "error"); } }, [token, tell]);
   useEffect(() => { load(); }, [load]);
   if (!s) return <Loading/>;
   const set = (k) => (e) => setS((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const save = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      const body = { commissionRate: Number(s.commissionPct) / 100, taxRate: Number(s.taxPct) / 100, driverFee: Number(s.driverFee), shippingCost: Number(s.shippingCost), codMaxAmount: Number(s.codMaxAmount) || 0, gstRegistered: !!s.gstRegistered, themeOverride: s.themeOverride || "auto", seasonDates: JSON.stringify(Object.fromEntries(Object.entries(s.dates || {}).filter(([, v]) => v?.[0] && v?.[1]))), gstin: (s.gstin || "").trim(), freeShippingThreshold: Number(s.freeShippingThreshold), lowStockLevel: Number(s.lowStockLevel), allowCod: !!s.allowCod, deliveryOtp: s.deliveryOtp || "cod", shopsCanAssignDrivers: !!s.shopsCanAssignDrivers, announcement: s.announcement || "", supportPhone: s.supportPhone || "", supportEmail: s.supportEmail || "", loyaltyEnabled: !!s.loyaltyEnabled, loyaltyEarnPercent: Number(s.loyaltyEarnPercent), loyaltyMaxRedeemPercent: Number(s.loyaltyMaxRedeemPercent), loyaltyMinRedeem: Number(s.loyaltyMinRedeem) };
-      await api("/api/admin/settings", { token: await token(), method: "PUT", body }); tell("Settings saved. Customers see changes within a minute."); await load();
+      const body = { commissionRate: Number(s.commissionPct) / 100, taxRate: Number(s.taxPct) / 100, driverFee: Number(s.driverFee), shippingCost: Number(s.shippingCost), codMaxAmount: Number(s.codMaxAmount) || 0, gstRegistered: !!s.gstRegistered, analyticsEnabled: s.analyticsEnabled !== false, themeOverride: s.themeOverride || "auto", festivalFx: s.festivalFx || "auto", festivalFxIntensity: Number(s.festivalFxIntensity) || 0.8, festivalDecor: s.festivalDecor !== false, festivalsEnabled: enabledToSave(s.enabled), festivalGreetings: JSON.stringify(Object.fromEntries(Object.entries(s.greet || {}).filter(([, v]) => String(v || "").trim()))), seasonDates: JSON.stringify(Object.fromEntries(Object.entries(s.dates || {}).filter(([, v]) => v?.[0] && v?.[1]))), gstin: (s.gstin || "").trim(), freeShippingThreshold: Number(s.freeShippingThreshold), lowStockLevel: Number(s.lowStockLevel), allowCod: !!s.allowCod, deliveryOtp: s.deliveryOtp || "cod", shopsCanAssignDrivers: !!s.shopsCanAssignDrivers, announcement: s.announcement || "", supportPhone: s.supportPhone || "", supportEmail: s.supportEmail || "", loyaltyEnabled: !!s.loyaltyEnabled, loyaltyEarnPercent: Number(s.loyaltyEarnPercent), loyaltyMaxRedeemPercent: Number(s.loyaltyMaxRedeemPercent), loyaltyMinRedeem: Number(s.loyaltyMinRedeem) };
+      await api("/api/admin/settings", { token: await token(), method: "PUT", body }); window.dispatchEvent(new Event("meta:reload")); tell("Settings saved. This browser shows them now; other visitors within a minute."); await load();
     } catch (err) { tell(err.message, "error"); } finally { setBusy(false); }
   };
   return <>
@@ -190,19 +196,14 @@ export function SettingsAdmin({ token, tell }) {
       <div><label className="label" htmlFor="s-otp">Delivery code</label><select id="s-otp" className="input mt-1 w-full" value={s.deliveryOtp || "cod"} onChange={set("deliveryOtp")}><option value="cod">Cash on delivery orders only</option><option value="all">All orders</option><option value="off">Off</option></select><p className="mt-1 text-xs text-slate-500">The customer sees a 4-digit code in the app; the delivery partner must type it to finish the delivery. An admin can still complete a delivery from Deliveries.</p></div>
       <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
         <label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-1" type="checkbox" checked={!!s.gstRegistered} onChange={set("gstRegistered")}/><span>We are registered for GST<span className="block text-xs font-normal text-slate-500">Leave this OFF until you have a GSTIN. While it is off, no GST is added to any order, whatever the rate above says, and slips say "not a tax invoice".</span></span></label>
+        <label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-1" type="checkbox" checked={s.analyticsEnabled !== false} onChange={set("analyticsEnabled")}/><span>Visitor analytics<span className="block text-xs font-normal text-slate-500">When on, the storefront asks visitors whether it may count pages, searches and products (anonymously). Nothing is counted for visitors who say no. Turning this off hides the question and stops new records; see Visitor analytics for the numbers.</span></span></label>
         {s.gstRegistered && <div className="mt-3 max-w-sm"><label className="label" htmlFor="gstin">GSTIN</label><input id="gstin" className="input mt-1 w-full uppercase" maxLength={15} placeholder="32ABCDE1234F1Z5" value={s.gstin || ""} onChange={set("gstin")}/></div>}
       </div>
       <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm font-semibold sm:col-span-2"><input className="mt-1" type="checkbox" checked={!!s.shopsCanAssignDrivers} onChange={set("shopsCanAssignDrivers")}/><span>Let shop owners assign delivery partners to their own orders<span className="block text-xs font-normal text-slate-500">When off, only admins dispatch. You can still allow or block individual shops from the Shops page.</span></span></label>
-      <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
-        <Field label="Festival colour theme" hint="The storefront changes colour for Vishu, Onam, Diwali, Christmas and New Year. Customers see a change within a minute.">
-          <select className="input w-full" value={s.themeOverride || "auto"} onChange={set("themeOverride")}>{THEME_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-        {(s.themeOverride || "auto") === "auto" && <div className="mt-4"><p className="text-sm font-semibold">Festival dates</p><p className="text-xs text-slate-500">Onam, Diwali and similar festivals move every year. Set this year's dates, or leave a row empty to use the built-in dates.</p>
-          <div className="mt-3 space-y-2">{SEASONS.map((x) => { const v = s.dates?.[x.id] || ["", ""]; const put = (i) => (e) => setS((cur) => { const row = [...(cur.dates?.[x.id] || ["", ""])]; row[i] = e.target.value; return { ...cur, dates: { ...cur.dates, [x.id]: row } }; });
-            return <div key={x.id} className="flex flex-wrap items-center gap-2 text-sm"><span className="w-24 font-semibold">{x.label}</span><input type="date" className="input w-auto py-1.5" aria-label={`${x.label} starts`} value={v[0].length === 10 ? v[0] : ""} onChange={put(0)}/><span className="text-slate-400">to</span><input type="date" className="input w-auto py-1.5" aria-label={`${x.label} ends`} value={v[1].length === 10 ? v[1] : ""} onChange={put(1)}/>{(v[0] || v[1]) ? <button type="button" className="text-xs font-semibold text-slate-500 underline" onClick={() => setS((cur) => ({ ...cur, dates: { ...cur.dates, [x.id]: ["", ""] } }))}>Use built-in</button> : <span className="text-xs text-slate-400">Built-in: {prettyBuiltIn(x)}</span>}</div>; })}</div></div>}
-      </div>
+      <FestivalsAdmin s={s} setS={setS} set={set}/>
       <Field label="Storefront announcement" hint="Shown as a banner on every customer page. Leave empty to hide." className="sm:col-span-2"><input className="input w-full" value={s.announcement || ""} onChange={set("announcement")} placeholder="Festive offer: free delivery this weekend!"/></Field>
       <Field label="Support phone"><input className="input w-full" value={s.supportPhone || ""} onChange={set("supportPhone")}/></Field><Field label="Support email"><input className="input w-full" value={s.supportEmail || ""} onChange={set("supportEmail")}/></Field></div>
-      <div className="mt-6 flex justify-end"><button disabled={busy} className="btn-primary">{busy ? "Saving..." : "Save settings"}</button></div></form>
+      <div className="mt-6 flex justify-end"><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Saving..." : "Save settings"}</button></div></form>
     <BrandingCard token={token}/>
     <Broadcast token={token} tell={tell}/>
   </>;
@@ -217,7 +218,7 @@ function BrandingCard({ token }) {
   }, [token]);
   useEffect(() => { load(); }, [load]);
   const b = d?.brand;
-  const row = (k, v) => <div key={k} className="flex justify-between gap-4 border-b border-slate-100 py-2 text-sm"><dt className="text-slate-500">{k}</dt><dd className="break-all text-right font-medium">{v || <span className="text-slate-400">not set</span>}</dd></div>;
+  const row = (k, v) => <div key={k} className="flex justify-between gap-4 border-b border-slate-100 py-2 text-sm"><dt className="text-slate-500">{k}</dt><dd className="break-all text-right font-medium">{v || <span className="text-slate-500">not set</span>}</dd></div>;
   return <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-extrabold">Branding</h3><button type="button" onClick={load} className="btn-secondary !px-3 !py-1.5">Refresh</button></div>
     <p className="mt-1 text-sm text-slate-500">Name, logo, icons, colours and business details come from <code>brand.json</code> on the server (<code>{d?.dir || "/app/brand"}</code>). Edit that file; changes show within a few seconds.</p>
@@ -229,7 +230,7 @@ function BrandingCard({ token }) {
         <div>{row("Name", b.name)}{row("Short name", b.shortName)}{row("Tagline", b.tagline)}{row("Domain", b.domain)}{row("Primary colour", b.colors?.primary)}{row("Operator", b.business?.operator)}</div>
         <div>{row("Phone", b.contact?.phone)}{row("Email", b.contact?.email)}{row("Address", b.contact?.address)}{row("Logo", b.images?.logo)}{row("Icon", b.images?.icon || b.images?.favicon)}{row("Share image", b.images?.shareImage)}</div>
       </dl>
-      {b.logoUrl && <div className="mt-4 flex flex-wrap items-center gap-6 text-sm text-slate-500"><span>Logo preview</span><img src={b.logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1 ring-1 ring-slate-200"/>{b.logoDarkUrl && <img src={b.logoDarkUrl} alt="" className="h-10 w-auto rounded bg-slate-900 p-1"/>}</div>}
+      {b.logoUrl && <div className="mt-4 flex flex-wrap items-center gap-6 text-sm text-slate-500"><span>Logo preview</span><Img src={b.logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1 ring-1 ring-slate-200"/>{b.logoDarkUrl && <Img src={b.logoDarkUrl} alt="" className="h-10 w-auto rounded bg-slate-900 p-1"/>}</div>}
       {d.files?.length > 0 && <p className="mt-4 text-xs text-slate-500">Images found in the folder: {d.files.join(", ")}</p>}
     </>}
   </section>;
@@ -245,5 +246,5 @@ function Broadcast({ token, tell }) {
   return <form onSubmit={send} className="mt-8 rounded-2xl border border-slate-200 bg-white p-6"><h3 className="text-lg font-extrabold">Send a notification</h3><p className="mt-1 text-sm text-slate-500">Appears in the notification bell (and as a push on the phone apps).</p>
     <div className="mt-4 grid gap-4 sm:grid-cols-3"><Field label="Audience"><select className="input w-full" value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })}><option value="all">Everyone</option><option value="customers">Customers</option><option value="shops">Shop owners</option><option value="drivers">Delivery partners</option></select></Field><Field label="Title *" className="sm:col-span-2"><input required className="input w-full" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })}/></Field></div>
     <Field className="mt-4" label="Message"><textarea rows="2" className="input w-full" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })}/></Field>
-    <div className="mt-4 flex justify-end"><button disabled={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form>;
+    <div className="mt-4 flex justify-end"><button disabled={busy} aria-busy={busy} className="btn-primary">{busy ? "Sending..." : "Send"}</button></div></form>;
 }

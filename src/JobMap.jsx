@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { escapeHtml } from "./html.core";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Crosshair, ExternalLink, LocateFixed, Navigation, Phone, RefreshCw } from "lucide-react";
@@ -156,8 +157,8 @@ export default function JobMap({ job }) {
   useEffect(() => {
     const m = map.current; if (!m) return;
     const g = layers.current.group; g.clearLayers();
-    if (pickup && !past) L.marker(pickup, { icon: pinIcon("P", "#f59e0b") }).bindPopup(`<b>Pickup</b><br>${job.pickup?.name || "Shop"}`).addTo(g);
-    if (drop) L.marker(drop, { icon: pinIcon("D", "#16a34a") }).bindPopup(`<b>Deliver to</b><br>${job.drop?.fullName || "Customer"}${exactDrop ? "<br>Customer's own pin" : ""}`).addTo(g);
+    if (pickup && !past) L.marker(pickup, { icon: pinIcon("P", "#f59e0b") }).bindPopup(`<b>Pickup</b><br>${escapeHtml(job.pickup?.name || "Shop")}`).addTo(g);
+    if (drop) L.marker(drop, { icon: pinIcon("D", "#16a34a") }).bindPopup(`<b>Deliver to</b><br>${escapeHtml(job.drop?.fullName || "Customer")}${exactDrop ? "<br>Customer's own pin" : ""}`).addTo(g);
     if (me) L.marker(me.exact || me, { icon: meIcon }).bindPopup("You are here").addTo(g);
     if (route && !routeErr) L.polyline(route.line, { color: "#4f46e5", weight: 5, opacity: 0.8 }).addTo(g);
     else if (stops.length > 1) L.polyline(stops.map((p) => [p.lat, p.lng]), { color: "#4f46e5", weight: 3, dashArray: "6 8" }).addTo(g);
@@ -202,7 +203,7 @@ export default function JobMap({ job }) {
       {away != null && <p className="text-xs text-slate-500">{km(away)} from the {targetName} in a straight line.</p>}
       {routeErr && <p className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{routeErr}<button type="button" onClick={() => setRouteTry((n) => n + 1)} className="inline-flex items-center gap-1 font-bold underline"><RefreshCw size={12}/> Try again</button></p>}
       {gps && <p className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-700">{gps}<button type="button" onClick={() => setGpsTry((n) => n + 1)} className="inline-flex items-center gap-1 font-bold underline"><RefreshCw size={12}/> Try again</button></p>}
-      {status && <p className="text-xs text-slate-400">{status}</p>}
+      {status && <p className="text-xs text-slate-500">{status}</p>}
       {drop && !exactDrop && !status && <p className="text-xs text-slate-500">The customer did not share a map pin, so this spot comes from the address. Check it before you go.</p>}
       {missing.length > 0 && !status && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Couldn't find the {missing.join(" and ")} address on the map. Tap a button below, then tap the map to drop the pin yourself.</p>}
       <div className="flex flex-wrap gap-2 text-xs">

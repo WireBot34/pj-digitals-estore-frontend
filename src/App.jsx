@@ -1,8 +1,13 @@
+import { AnalyticsTracker, ConsentBanner, PrivacyChoicesLink } from "./ConsentBanner";
 import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useAuth, useClerk, useUser, SignInButton, SignUpButton, UserButton } from "@clerk/clerk-react";
 import { Home as HomeIcon, Search, ShoppingBag, Store, User, UserRound } from "lucide-react";
-import { applyTheme } from "./theme";
+import { applyTheme, greetingFor, previewOf, stopPreview } from "./theme";
+import { SeasonOrnament } from "./SeasonOrnament";
+import { adminView } from "./adminRoute.core";
+import { FestivalFx } from "./FestivalFx";
+import { CountBadge } from "./motion.jsx";
 import { ThemeToggle } from "./darkmode";
 import { LanguageToggle } from "./i18n";
 import { guestCart } from "./lib/store";
@@ -14,7 +19,7 @@ import { useMeta } from "./meta";
 import { BrandHead, useBrand } from "./brand";
 import { reportError } from "./errorReport";
 import { PrivatePagesGuard, useSeo } from "./seo";
-import { AuthPrompt, BackToTop, ConfirmProvider, Loading, Logo, Notice, OfflineBanner, Page, cx, usePageTitle } from "./ui";
+import { AuthPrompt, BackToTop, ConfirmProvider, ErrorState, Loading, Logo, Notice, OfflineBanner, Page, cx, usePageTitle } from "./ui";
 import {
   Account, Cart, Checkout, Home, NotificationBell, NotificationsPage, OrderSuccess, Orders, ProductDetail,
   Shop, Shops, Wishlist,
@@ -50,6 +55,7 @@ export default function App() {
   const [role, setRole] = useState("guest");
   const [me, setMe] = useState(null);
   const [roleLoading, setRoleLoading] = useState(false);
+  const [meFailed, setMeFailed] = useState(false); // /api/me could not be read: do not guess the person's role from that
   const [notice, setNotice] = useState(null);
   const [cartCount, setCartCount] = useState(0);
 
@@ -100,12 +106,13 @@ export default function App() {
       setRoleLoading(true);
       try {
         const data = await loadMe();
-        if (live) setRole(data?.user?.role || "user");
+        if (live) { setRole(data?.user?.role || "user"); setMeFailed(false); }
       } catch (e) {
+        if (live) setMeFailed(true);
         // /api/me unreachable: fall back to asking the admin endpoint directly
         try {
           await api("/api/admin/stats", { token: await token() });
-          if (live) setRole("admin");
+          if (live) { setRole("admin"); setMeFailed(false); }
         } catch (e2) {
           if (live) {
             const metadataRole = user?.publicMetadata?.role;
@@ -118,6 +125,13 @@ export default function App() {
     resolveRole();
     return () => { live = false; };
   }, [isLoaded, isSignedIn, token, user?.id, loadMe, tell]);
+
+  const retryMe = useCallback(async () => {
+    setRoleLoading(true);
+    try { const data = await loadMe(); setRole(data?.user?.role || "user"); setMeFailed(false); }
+    catch { tell("Still could not load your account. Try again in a moment.", "error"); }
+    finally { setRoleLoading(false); }
+  }, [loadMe, tell]);
 
   useEffect(() => { refreshCartCount(); }, [refreshCartCount]);
   useEffect(() => { window.addEventListener("pj-guest-cart", refreshCartCount); return () => window.removeEventListener("pj-guest-cart", refreshCartCount); }, [refreshCartCount]);
@@ -149,6 +163,13 @@ export default function App() {
   const navigate = useNavigate();
   const landed = useRef(false);
   const workspaceKind = role === "shop_owner" ? "shop" : role === "delivery_partner" ? "delivery" : null;
+  // an admin who arrives at the home page is taken to the panel once per tab; "View store" and festival previews stay in the shop
+  useEffect(() => {
+    if (roleLoading || role !== "admin") return;
+    const v = adminView({ role, pathname: location.pathname, search: location.search, seen: adminSeen() });
+    if (v.redirect) { markAdminSeen(); navigate("/admin", { replace: true }); }
+    else if (location.pathname.startsWith("/admin")) markAdminSeen();
+  }, [role, roleLoading, location.pathname, location.search, navigate]);
   useEffect(() => {
     if (landed.current || roleLoading || !workspaceKind) return;
     landed.current = true;
@@ -157,12 +178,19 @@ export default function App() {
 
   if (!isLoaded || (isSignedIn && roleLoading)) return <Loading/>;
 
-  const admin = role === "admin";
+  // A shop or delivery partner whose account could not be read must not be dropped into the customer store.
+  if (isSignedIn && meFailed && role !== "admin" && location.pathname.startsWith("/workspace")) {
+    return <ConfirmProvider><Notice notice={notice} clear={() => setNotice(null)}/><div className="mx-auto max-w-md px-4 py-16">
+      <ErrorState title="Could not open your workspace" detail="Your account details did not load. Check your connection and try again." onRetry={retryMe}/>
+    </div></ConfirmProvider>;
+  }
+
+  const view = adminView({ role, pathname: location.pathname, search: location.search, seen: adminSeen() });
   return <ErrorBoundary><ConfirmProvider>
     <Notice notice={notice} clear={() => setNotice(null)}/>
     <OfflineBanner/>
     <Suspense fallback={<Loading/>}>
-      {admin ? (
+      {view.shell === "admin" ? (
         <AdminShell token={token} user={user} signOut={signOut} tell={tell}/>
       ) : workspaceKind && location.pathname.startsWith("/workspace") ? (
         workspaceKind === "shop"
@@ -178,6 +206,9 @@ export default function App() {
     <BackToTop/>
   </ConfirmProvider></ErrorBoundary>;
 }
+
+const adminSeen = () => { try { return sessionStorage.getItem("pj_admin_seen") === "1"; } catch { return false; } };
+const markAdminSeen = () => { try { sessionStorage.setItem("pj_admin_seen", "1"); } catch { /* storage can be blocked: the admin then lands in the panel on each fresh visit to the home page */ } };
 
 const hasWorkspace = (role) => role === "shop_owner" || role === "delivery_partner";
 
@@ -227,7 +258,12 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
   return <div className="flex min-h-screen flex-col bg-paper">
     <ScrollManager/>
     <PrivatePagesGuard/>
-    {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{season.greeting}</div>}
+    <AnalyticsTracker/>
+    <ConsentBanner/>
+    <FestivalFx season={season} override={meta.theme?.fx} intensity={meta.theme?.intensity}/>
+    {previewOf() && <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-1.5 text-xs font-semibold text-amber-950 sm:text-sm">Previewing "{previewOf()}" on this device only. <button type="button" onClick={stopPreview} className="underline">Stop preview</button></div>}
+    {season && <div className="bg-brand-700 px-4 py-1.5 text-center text-xs font-medium text-white sm:text-sm">{greetingFor(season, meta.theme)}</div>}
+    {season && meta.theme?.decor !== false && <SeasonOrnament season={season}/>}
     {meta.announcement && <div className="bg-ink px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">{meta.announcement}</div>}
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-paper/95">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:h-16 sm:px-6">
@@ -239,6 +275,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           {signedIn && <NavLink to="/wishlist" className={navClass}>Wishlist</NavLink>}
           {signedIn && <NavLink to="/orders" className={navClass}>Orders</NavLink>}
           {signedIn && <NavLink to="/support" className={navClass}>Help</NavLink>}
+          {signedIn && role === "admin" && <NavLink to="/admin" className="text-sm font-semibold text-brand-700">Admin panel</NavLink>}
           {signedIn && hasWorkspace(role)
             ? <NavLink to="/workspace" className="text-sm font-semibold text-brand-700">{role === "shop_owner" ? "My shop" : "My deliveries"}</NavLink>
             : signedIn && <NavLink to="/partner" className={navClass}>Sell or deliver</NavLink>}
@@ -249,7 +286,7 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           <ThemeToggle/>
           {signedIn && <NotificationBell token={token}/>}
           <Link to="/cart" aria-label={`Cart, ${cartCount} items`} className="relative hidden h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-200/60 md:grid">
-            <ShoppingBag size={20}/>{cartCount > 0 && <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">{cartCount}</span>}
+            <ShoppingBag size={20}/><CountBadge count={cartCount} className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white"/>
           </Link>
           {signedIn
             ? <div className="ml-1 flex items-center gap-3"><Link to="/account" className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 lg:block">Account</Link><UserButton afterSignOutUrl="/"/></div>
@@ -280,9 +317,9 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           <Route path="*" element={<NotFound/>}/>
         </Routes>
       </div>
-      <footer className="border-t border-slate-200 md:hidden"><div className="flex flex-wrap gap-x-4 gap-y-2 px-4 py-5 text-xs text-slate-500">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}</div></footer>
+      <footer className="border-t border-slate-200 md:hidden"><div className="flex flex-wrap gap-x-4 gap-y-2 px-4 py-5 text-xs text-slate-500">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}<PrivacyChoicesLink className="hover:text-slate-900"/></div></footer>
     </div>
-    <footer className="no-print hidden border-t border-slate-200 md:block"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-8 text-sm text-slate-500"><span>© {new Date().getFullYear()} {brand.name}</span><span className="flex flex-wrap gap-x-6 gap-y-2">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}<Link to="/partner" className="hover:text-slate-900">Sell on {brand.name}</Link></span></div></footer>
+    <footer className="no-print hidden border-t border-slate-200 md:block"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-8 text-sm text-slate-500"><span>© {new Date().getFullYear()} {brand.name}</span><span className="flex flex-wrap gap-x-6 gap-y-2">{LEGAL.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`} className="hover:text-slate-900">{d.title}</Link>)}<PrivacyChoicesLink className="hover:text-slate-900"/><Link to="/partner" className="hover:text-slate-900">Sell on {brand.name}</Link></span></div></footer>
     <TabBar signedIn={signedIn} cartCount={cartCount}/>
   </div>;
 }
@@ -301,7 +338,7 @@ function TabBar({ signedIn, cartCount }) {
       {tabs.map(({ to, label, Icon, end, badge }) => <li key={to}>
         <NavLink to={to} end={end} className={({ isActive }) => cx("relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium", isActive ? "text-brand-700" : "text-slate-500")}>
           {({ isActive }) => <>
-            <span className="relative"><Icon size={22} strokeWidth={isActive ? 2.25 : 1.75}/>{badge > 0 && <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">{badge}</span>}</span>
+            <span className="relative"><Icon size={22} strokeWidth={isActive ? 2.25 : 1.75}/><CountBadge count={badge} className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white"/></span>
             {label}
           </>}
         </NavLink>

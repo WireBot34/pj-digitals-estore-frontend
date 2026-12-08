@@ -1,4 +1,5 @@
 import React from "react";
+import { areasText } from "../listcap.core";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useBusiness } from "../brand";
 import { useMeta } from "../meta";
@@ -71,8 +72,16 @@ function Privacy() {
       "Delivery partners' phones use OpenStreetMap services to show maps and routes; an address may be sent to them to find it on the map.",
       "Authorities, when the law requires it.",
     ]}/>
+    <H>Visitor statistics (only if you say yes)</H>
+    <P>When you first visit, we ask whether we may count how the shop is used. If you choose "Allow", your browser makes up a random visitor number and sends us simple events: which pages you open, what you search for (with emails and long numbers removed), which products you look at or add to the cart, whether you start checkout, and the total of an order you place. We use this to see what people look for and where they get stuck, so we can fix it, stock better and decide which areas and categories to grow.</P>
+    <L items={[
+      "Not stored with these statistics: your name, phone, email, address, payment details, IP address or device fingerprint (our hosting provider still sees your address to deliver the page, as with any website). The random number is not linked to your account, and pages like your account, orders, cart and checkout are never recorded.",
+      "Nothing is sent if you choose \"No thanks\" or do not answer. If your browser sends \"Global Privacy Control\" or \"Do Not Track\", we still ask, and count nothing unless you press Allow.",
+      "You can change your mind at any time with \"Privacy choices\" at the bottom of every page. Choosing \"No thanks\" removes the random number from your browser and deletes what we stored under it.",
+      "We keep these statistics for up to 13 months, then they are deleted automatically.",
+    ]}/>
     <H>On your device</H>
-    <P>We store small pieces of data in your browser: your sign-in session, your cart while you are signed out, recent searches, recently viewed products, and a copy of the site so it opens quickly and works offline. Clearing your browser data removes them.</P>
+    <P>We store small pieces of data in your browser: your sign-in session, your cart while you are signed out, recent searches, your answer about visitor statistics (and the random visitor number if you said yes), recently viewed products, and a copy of the site so it opens quickly and works offline. Clearing your browser data removes them.</P>
     <H>How long we keep it</H>
     <P>We keep your account while it exists. Order records are kept as long as needed to handle disputes, refunds and legal or tax rules, then deleted or anonymised.</P>
     <H>Your rights</H>
@@ -114,7 +123,7 @@ function Shipping() {
   const meta = useMeta();
   return <>
     <H>Where we deliver</H>
-    <P>We deliver in {meta.locations.join(" and ")}. Choose your area when you add an address. Orders for places outside these areas cannot be accepted.</P>
+    <P>We deliver in {areasText(meta.locations, 4, meta.locationsTotal)}. Choose your area when you add an address. Orders for places outside these areas cannot be accepted.</P>
     <H>How</H>
     <P>Orders are delivered by delivery partners from your area, from the shop to your door. Items from different shops arrive as separate deliveries, each with its own tracking on the <Link className="font-semibold text-brand-700 underline" to="/orders">My orders</Link> page.</P>
     <H>How long</H>

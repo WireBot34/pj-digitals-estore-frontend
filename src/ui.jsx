@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SignInButton } from "@clerk/clerk-react";
 import { useBrand } from "./brand";
-import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, Package, RefreshCw, ShieldCheck, Star, WifiOff, X } from "lucide-react";
+import { useDialog } from "./dialog";
+import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, Package, RefreshCw, ShieldCheck, Star, WifiOff, X } from "lucide-react";
 
 export const cx = (...a) => a.filter(Boolean).join(" ");
 
@@ -19,7 +20,7 @@ export function Notice({ notice, clear }) {
   </div>;
 }
 
-export function Loading() { return <div className="grid min-h-[50vh] place-items-center"><div className="h-7 w-7 animate-spin rounded-full border-[3px] border-slate-200 border-t-brand-600"/></div>; }
+export function Loading() { return <div className="grid min-h-[50vh] place-items-center" role="status" aria-live="polite"><div className="dots" aria-hidden="true"><span/><span/><span/></div><span className="sr-only">Loading</span></div>; }
 
 /** Placeholder block for loading lists. */
 export const Skeleton = ({ className = "" }) => <div className={cx("animate-pulse rounded-lg bg-slate-200/70", className)}/>;
@@ -30,7 +31,7 @@ export function ProductGridSkeleton({ n = 8 }) {
 
 export function Empty({ title, detail, action }) {
   return <div className="rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center sm:py-14">
-    <Package className="mx-auto text-slate-400" size={28} strokeWidth={1.5}/>
+    <Package className="mx-auto text-slate-500" size={28} strokeWidth={1.5}/>
     <h3 className="mt-3 font-semibold text-slate-900">{title}</h3>
     {detail && <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">{detail}</p>}
     {action && <div className="mt-5">{action}</div>}
@@ -168,7 +169,7 @@ export function Steps({ current = 0, labels = ["Cart", "Checkout", "Done"] }) {
   return <ol className="mb-6 flex items-center gap-2 text-xs font-medium sm:text-sm" aria-label="Progress">
     {labels.map((label, i) => <li key={label} className="flex items-center gap-2" aria-current={i === current ? "step" : undefined}>
       <span className={cx("grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold", i < current ? "bg-brand-600 text-white" : i === current ? "bg-ink text-white" : "bg-slate-200 text-slate-500")}>{i < current ? <Check size={13}/> : i + 1}</span>
-      <span className={i <= current ? "text-slate-900" : "text-slate-400"}>{label}</span>
+      <span className={i <= current ? "text-slate-900" : "text-slate-500"}>{label}</span>
       {i < labels.length - 1 && <span className="mx-1 h-px w-5 bg-slate-300 sm:w-8"/>}
     </li>)}
   </ol>;
@@ -220,8 +221,71 @@ export function ReasonSheet({ title = "Cancel this order?", message, reasons = [
       </fieldset>
       {(reason === "other" || (reason && !required)) && <div className="mt-3"><label className="label" htmlFor="cancel-note">{needNote ? "Tell us what happened" : "Add a note (optional)"}</label><input id="cancel-note" maxLength={200} className="input mt-1 w-full" value={note} onChange={(e) => setNote(e.target.value)}/></div>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" disabled={busy} onClick={onClose} className="btn-secondary">{keepLabel}</button>
+        <button type="button" disabled={busy} aria-busy={busy} onClick={onClose} className="btn-secondary">{keepLabel}</button>
         <button type="button" disabled={!ok || busy} onClick={go} className="inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">{busy ? "Please wait..." : confirmLabel}</button>
       </div>
     </div></div>;
+}
+
+
+/** A small sheet that asks for one value (a delivery code, a reason) or just confirms. It replaces window.prompt, which phones dismiss easily and cannot check what was typed. */
+export function InputSheet({ title, message, label, inputMode, maxLength = 200, validate, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, noInput = false, onConfirm, onClose }) {
+  const ref = useDialog(onClose);
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState(false); // show the error only after the first try
+  const [busy, setBusy] = useState(false);
+  const error = !noInput && validate ? validate(value) : "";
+  const go = async (e) => {
+    e?.preventDefault();
+    if (busy) return;
+    if (error) { setShown(true); return; }
+    setBusy(true);
+    try { await onConfirm(noInput ? undefined : value.trim()); } finally { setBusy(false); }
+  };
+  return <div ref={ref} className="fixed inset-0 z-[120] grid place-items-end bg-black/45 sm:place-items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <form role="dialog" aria-modal="true" aria-label={title} onSubmit={go} className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-xl" style={{ paddingBottom: "calc(1.25rem + var(--safe-bottom))" }}>
+      <h2 className="font-display text-lg font-bold">{title}</h2>
+      {message && <p className="mt-1 text-sm text-slate-600">{message}</p>}
+      {!noInput && <div className="mt-4"><label className="label" htmlFor="input-sheet-field">{label}</label>
+        <input id="input-sheet-field" autoFocus inputMode={inputMode} maxLength={maxLength} autoComplete="off" aria-invalid={shown && !!error} aria-describedby={shown && error ? "input-sheet-error" : undefined} className="input mt-1 w-full" value={value} onChange={(e) => { setValue(e.target.value); }}/>
+        {shown && error && <p id="input-sheet-error" role="alert" className="mt-1 text-xs font-medium text-red-700">{error}</p>}</div>}
+      <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" disabled={busy} aria-busy={busy} onClick={onClose} className="btn-secondary">{cancelLabel}</button>
+        <button type="submit" disabled={busy} aria-busy={busy} className={danger ? "inline-flex items-center justify-center rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" : "btn-primary"}>{busy ? "Please wait..." : confirmLabel}</button>
+      </div>
+    </form></div>;
+}
+
+/**
+ * Gives a hand-built modal the behaviour of a real dialog without restructuring it: put it as the first child of the
+ * dark backdrop element. Escape closes, Tab stays inside, focus goes in and back, the page behind stops scrolling,
+ * and the backdrop is announced as a dialog with `label`.
+ */
+export function DialogBehavior({ onClose, label }) {
+  const marker = useRef(null);
+  const ref = useDialog(onClose);
+  useLayoutEffect(() => {
+    const node = marker.current?.parentElement;
+    if (!node) return;
+    ref.current = node;
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-modal", "true");
+    if (label) node.setAttribute("aria-label", label);
+  }, [label]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <span ref={marker} hidden/>;
+}
+
+/* ------------------------------------------------------------------ images */
+/**
+ * <img> for pictures people uploaded (products, shops, ads). Differences from a plain <img>:
+ *  - lazy-loads and decodes off the main thread, unless the page marks it fetchpriority="high" (the first picture on screen)
+ *  - when the file is missing or fails to load, shows a quiet placeholder of the same size instead of a broken-image icon
+ * Everything else (src, alt, className, width, height, onClick...) passes straight through.
+ */
+export function Img({ src, alt = "", className, ...rest }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => { setBad(false); }, [src]);
+  if (!src || bad) return <span role={alt ? "img" : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={cx(className, "grid place-items-center bg-slate-100 text-slate-500")}><ImageOff size={20} strokeWidth={1.5}/></span>;
+  const eager = rest.fetchpriority === "high" || rest.fetchPriority === "high";
+  return <img src={src} alt={alt} className={className} loading={eager ? "eager" : "lazy"} decoding="async" {...rest} onError={(e) => { setBad(true); rest.onError?.(e); }}/>;
 }

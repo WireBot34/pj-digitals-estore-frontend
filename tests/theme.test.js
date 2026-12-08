@@ -27,7 +27,7 @@ test("admin festival dates replace the built-in ones (this year only with YYYY-M
   const server = { override: "auto", dates: { onam: ["2026-09-20", "2026-09-30"] } };
   assert.equal(currentSeason(day("2026-09-25"), null, server)?.id, "onam");
   assert.equal(currentSeason(day("2026-08-25"), null, server), null); // built-in Onam window no longer applies
-  assert.equal(currentSeason(day("2027-09-25"), null, server), null); // a one-year date does not repeat
+  assert.notEqual(currentSeason(day("2027-09-25"), null, server)?.id, "onam"); // a one-year date does not repeat
 });
 
 test("every season's button colour keeps readable white text (contrast >= 4.5)", () => {

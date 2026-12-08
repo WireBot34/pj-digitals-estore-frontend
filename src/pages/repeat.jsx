@@ -18,7 +18,7 @@ export function RepeatButton({ order, token, tell, onSaved }) {
   if (!open) return <button onClick={() => setOpen(true)} className="btn-secondary px-4 py-2"><Repeat size={15}/> Repeat</button>;
   return <span className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-1.5">
     <select aria-label="How often" className="input py-1.5 text-sm" value={every} onChange={(e) => setEvery(Number(e.target.value))}>{EVERY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-    <button disabled={busy} onClick={save} className="btn-primary px-3 py-1.5 text-sm">Save</button>
+    <button disabled={busy} aria-busy={!!busy} onClick={save} className="btn-primary px-3 py-1.5 text-sm">Save</button>
     <button onClick={() => setOpen(false)} className="text-xs font-semibold text-slate-500 underline">Cancel</button>
   </span>;
 }
@@ -61,9 +61,9 @@ export function RepeatOrders({ token, tell, refreshCartCount, goCart, reloadKey 
             <p className="mt-1 text-xs text-slate-600">{s.active ? <>Every {s.everyDays} days · next reminder {when(s.nextAt)}</> : "Paused"} · about {money(total)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button disabled={busy === s._id} onClick={() => orderNow(s)} className="btn-primary px-3 py-1.5 text-sm">Order now</button>
-            <button disabled={busy === s._id} onClick={() => call(s._id, "", "PUT", { active: !s.active })} className="btn-secondary px-3 py-1.5 text-sm">{s.active ? "Pause" : "Resume"}</button>
-            <button disabled={busy === s._id} onClick={() => call(s._id, "", "DELETE")} className="px-2 text-xs font-semibold text-slate-500 underline">Remove</button>
+            <button disabled={busy === s._id} aria-busy={!!busy} onClick={() => orderNow(s)} className="btn-primary px-3 py-1.5 text-sm">Order now</button>
+            <button disabled={busy === s._id} aria-busy={!!busy} onClick={() => call(s._id, "", "PUT", { active: !s.active })} className="btn-secondary px-3 py-1.5 text-sm">{s.active ? "Pause" : "Resume"}</button>
+            <button disabled={busy === s._id} aria-busy={!!busy} onClick={() => call(s._id, "", "DELETE")} className="px-2 text-xs font-semibold text-slate-500 underline">Remove</button>
           </div>
         </div>
       </li>;

@@ -6,7 +6,7 @@
   --brand-50:238 246 241;--brand-100:217 234 223;--brand-200:182 213 194;--brand-300:136 185 156;--brand-400:85 152 116;--brand-500:47 122 86;--brand-600:31 106 73;--brand-700:25 85 57;--brand-800:21 68 48;--brand-900:16 55 42;--brand-950:9 32 26;
   --slate-50:250 250 249;--slate-100:245 245 244;--slate-200:231 229 228;--slate-300:214 211 209;--slate-400:168 162 158;--slate-500:120 113 108;--slate-600:87 83 78;--slate-700:68 64 60;--slate-800:41 37 36;--slate-900:28 25 23;--slate-950:12 10 9;
   --surface:255 255 255;
-  font-family:"Hanken Grotesk",system-ui,sans-serif;
+  font-family:"Hanken Grotesk","Noto Sans Malayalam",system-ui,sans-serif;
   color:#1c1b18;background:#f6f4ef;
   font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;
   --safe-bottom:env(safe-area-inset-bottom,0px);
@@ -25,7 +25,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 @layer components{
 /* Form controls */
-.input{@apply min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15}
+.input{@apply min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15}
 select.input{@apply pr-8}
 .label{@apply block text-xs font-semibold text-slate-600}
 
@@ -33,11 +33,22 @@ select.input{@apply pr-8}
 .btn-primary{@apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 active:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50}
 .btn-secondary{@apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 active:bg-slate-100}
 .btn-dark{@apply inline-flex items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800}
-.qty{@apply grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-base leading-none hover:bg-slate-50 active:bg-slate-100}
+.qty{@apply grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-base leading-none hover:bg-slate-50 active:bg-slate-100}
 .card{@apply rounded-xl border border-slate-200 bg-white}
 .line-clamp-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
 @media (max-width:640px){.input{font-size:16px}} /* stops iOS zooming into fields */
+/* Busy buttons (aria-busy="true") show a small spinner and ignore clicks; the label stays so the width does not jump */
+button[aria-busy="true"]{position:relative;pointer-events:none}
+button[aria-busy="true"]::before{content:"";width:.95em;height:.95em;flex:none;border-radius:9999px;border:2px solid currentColor;border-right-color:transparent;animation:btn-spin .7s linear infinite}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
+/* Press feedback */
+@media (prefers-reduced-motion:no-preference){.btn-primary:not(:disabled):active,.btn-secondary:not(:disabled):active,.btn-dark:not(:disabled):active,.qty:active{transform:translateY(1px)}}
+/* Field states */
+.input:disabled{background-color:rgb(241 245 249);color:rgb(100 116 139);cursor:not-allowed}
+.input[readonly]:not(:disabled){background-color:rgb(248 250 252)}
+.input[aria-invalid="true"]{border-color:rgb(185 28 28)}
+.input[aria-invalid="true"]:focus{border-color:rgb(185 28 28);box-shadow:0 0 0 2px rgb(185 28 28 / .15)}
 @media (pointer:coarse){.btn-primary,.btn-secondary,.btn-dark{min-height:44px}}
 .no-scrollbar{scrollbar-width:none}.no-scrollbar::-webkit-scrollbar{display:none}
 
@@ -65,7 +76,7 @@ table{border-collapse:collapse}
   .fixed.inset-0.grid.place-items-center>div{margin:0;max-width:none;border-bottom-left-radius:0;border-bottom-right-radius:0;max-height:92dvh;overflow-y:auto;padding-bottom:calc(1.5rem + var(--safe-bottom))}
 }
 
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}} /* one iteration: a looping 0.01 ms animation would strobe instead of stopping */
 input[type="radio"],input[type="checkbox"]{accent-color:rgb(var(--brand-600))}
 
 /* ---------- Tables become stacked cards on phones (labels come from src/tables.js) ---------- */
@@ -118,6 +129,7 @@ html.dark{color:#f3f0ea;background:#14130f}
 .dark .bg-paper\/95{background-color:rgb(20 19 15 / .95)}
 .dark .bg-white,.dark .input,.dark .btn-secondary,.dark .qty,.dark .card{background-color:rgb(var(--surface) / var(--tw-bg-opacity,1))}
 .dark .bg-white\/90{background-color:rgb(var(--surface) / .9)}
+.dark .bg-white\/95{background-color:rgb(var(--surface) / .95)}
 .dark .bg-white\/60{background-color:rgb(var(--surface) / .6)}
 .dark .fill-white{fill:rgb(var(--surface))}
 .dark .slip-offscreen .bg-white{background-color:#fff}
@@ -186,3 +198,62 @@ html.dark{color:#f3f0ea;background:#14130f}
 .inv-foot p+p{margin-top:3px}
 @media (max-width:640px){.inv-grid{grid-template-columns:1fr}}
 @media print{.inv{padding:0;font-size:12px}.inv-grid{grid-template-columns:repeat(3,1fr)!important}.inv-page{break-after:page}.inv-page:last-child{break-after:auto}}
+
+/* ---- Phase 21.4: motion kit. Every rule below is switched off by the reduced-motion rule at the top of this file. ---- */
+@keyframes shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+.animate-pulse.bg-slate-200\/70,.skeleton{animation:none;background-image:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.55) 50%,transparent 70%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+.dark .skeleton,.dark .animate-pulse.bg-slate-200\/70{background-image:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.08) 50%,transparent 70%)}
+@keyframes dot{0%,80%,100%{transform:translateY(0);opacity:.45}40%{transform:translateY(-8px);opacity:1}}
+.dots span{display:inline-block;width:9px;height:9px;margin:0 3px;border-radius:50%;background:rgb(var(--brand-600));animation:dot 1s ease-in-out infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+/* buttons: a light sweep on hover (mouse only) and a quick press */
+@media (hover:hover) and (pointer:fine){
+  .btn-primary{position:relative;overflow:hidden}
+  .btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgb(255 255 255/.22) 50%,transparent 65%);transform:translateX(-120%);transition:transform .6s ease}
+  .btn-primary:not(:disabled):hover::after{transform:translateX(120%)}
+}
+/* search: the field lifts and the icon tilts when it is used */
+.search-field{transition:box-shadow .2s ease,transform .2s ease}
+.search-field:focus-within{box-shadow:0 6px 22px -10px rgb(var(--brand-600)/.55);transform:translateY(-1px)}
+.search-field svg{transition:transform .25s ease,color .2s ease}
+.search-field:focus-within svg{transform:rotate(-12deg) scale(1.08);color:rgb(var(--brand-600))}
+/* a tick that draws itself (add to cart, saved) */
+@keyframes tick{to{stroke-dashoffset:0}}
+.tick path{stroke-dasharray:26;stroke-dashoffset:26;animation:tick .35s .05s ease-out forwards}
+/* the heart pops when saved */
+@keyframes heart{0%{transform:scale(1)}30%{transform:scale(1.35)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.heart-on{animation:heart .45s ease-out}
+/* soft entrance for cards in a grid: one orchestrated reveal, not a hover on everything */
+@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card-in{animation:card-in .35s ease-out both}
+
+/* ---- Phase 21.5: festival decorations ---- */
+.season-strip{display:flex;justify-content:space-around;align-items:flex-start;overflow:hidden;height:34px;padding:0 4px;background:rgb(var(--brand-50));border-bottom:1px solid rgb(var(--brand-100));pointer-events:none}
+.season-strip>span{display:inline-block;transform-origin:50% 0}
+.season-hang{background:linear-gradient(var(--strand,#6b7280),var(--strand,#6b7280)) 0 3px/100% 1.5px no-repeat,rgb(var(--brand-50))}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.season-hang>span{animation:sway 3.2s ease-in-out infinite}
+@keyframes flicker{0%,100%{transform:scale(1)}30%{transform:scale(1.08,.94)}60%{transform:scale(.94,1.06)}}
+.flame{transform-box:fill-box;transform-origin:50% 100%;animation:flicker 1.1s ease-in-out infinite}
+@keyframes glow{0%,100%{opacity:1}50%{opacity:.45}}
+.bulb{animation:glow 1.6s ease-in-out infinite}
+.season-bulbs>span:nth-child(even) .bulb{animation-delay:-.8s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin-slow{animation:spin 14s linear infinite}
+@keyframes twinkle{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+.twinkle{animation:twinkle 2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+.bob{animation:bob 1.8s ease-in-out infinite}
+@keyframes swing{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+.swing{transform-box:fill-box;transform-origin:50% 50%;animation:swing 1.4s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}20%{transform:scale(1.18)}40%{transform:scale(.96)}}
+.beat{transform-box:fill-box;transform-origin:50% 50%;animation:beat 1.5s ease-in-out infinite}
+@keyframes flap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.55)}}
+.flap{transform-box:fill-box;transform-origin:50% 50%;animation:flap .8s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:skewY(0)}50%{transform:skewY(5deg)}}
+.wave{transform-box:fill-box;transform-origin:0 50%;animation:wave 1.8s ease-in-out infinite}
+.roll{transform-box:fill-box;transform-origin:50% 50%;animation:spin 6s linear infinite}
+@keyframes steam{0%{opacity:0;transform:translateY(3px)}50%{opacity:.9}100%{opacity:0;transform:translateY(-4px)}}
+.steam{animation:steam 2.4s ease-in-out infinite}
+.glow-soft{animation:glow 3s ease-in-out infinite}
+@media (max-width:640px){.season-strip>span:nth-child(n+10){display:none}}

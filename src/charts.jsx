@@ -43,7 +43,7 @@ export function SalesChart({ data }) {
       {hot != null && <g><line x1={x(hot)} x2={x(hot)} y1={T} y2={H - B} className="stroke-slate-300" strokeDasharray="3 3"/><circle cx={x(hot)} cy={y(data[hot].sales)} r="4.5" className="fill-white stroke-indigo-600" strokeWidth="2.5"/></g>}
     </svg>
     <div className="mt-1 min-h-[1.5rem] text-sm" aria-live="polite">
-      {d ? <><b>{dayLabel(d.date)}</b> · {money(d.sales)} · {d.orders} order{d.orders === 1 ? "" : "s"}</> : <span className="text-slate-400">Touch or hover the chart to see a day</span>}
+      {d ? <><b>{dayLabel(d.date)}</b> · {money(d.sales)} · {d.orders} order{d.orders === 1 ? "" : "s"}</> : <span className="text-slate-500">Touch or hover the chart to see a day</span>}
     </div>
   </div>;
 }
@@ -59,8 +59,8 @@ export function Bars({ rows, tone = "bg-indigo-500" }) {
 
 /** "▲ 12% vs previous 30 days" (or ▼). Nothing to compare with -> nothing shown. */
 export function Delta({ now, before, days }) {
-  if (!before) return now > 0 ? <span className="text-xs font-semibold text-slate-400">New: nothing to compare with yet</span> : null;
+  if (!before) return now > 0 ? <span className="text-xs font-semibold text-slate-500">New: nothing to compare with yet</span> : null;
   const pct = Math.round(((now - before) / before) * 100);
   const up = pct >= 0;
-  return <span className={cx("text-xs font-bold", up ? "text-emerald-600" : "text-red-600")}>{up ? "▲" : "▼"} {Math.abs(pct)}% <span className="font-medium text-slate-400">vs previous {days} days</span></span>;
+  return <span className={cx("text-xs font-bold", up ? "text-emerald-600" : "text-red-600")}>{up ? "▲" : "▼"} {Math.abs(pct)}% <span className="font-medium text-slate-500">vs previous {days} days</span></span>;
 }

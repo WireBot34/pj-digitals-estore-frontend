@@ -1,3 +1,5 @@
+import { track } from "../analytics";
+import { NameBrowser, NameSelect } from "../NamePicker";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SignInButton, useClerk } from "@clerk/clerk-react";
@@ -8,12 +10,14 @@ import { RepeatButton, RepeatOrders } from "./repeat";
 import { productIdFromParam, productPath } from "../seo.core";
 import { useSeo } from "../seo";
 import { getCoupon, getUsePoints, quotePath, setCoupon, setUsePoints } from "../coupon.core";
+import { areasText, topN } from "../listcap.core";
+import { useTypewriter } from "../motion.jsx";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { payForCheckout, paymentErrorMessage } from "../razorpay";
 import { AdHero, AdStrip } from "../ads";
 import { guestCart, recentSearches, recentlyViewed } from "../lib/store";
 import { useInstall } from "../pwa";
-import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle } from "../ui";
+import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle, Img } from "../ui";
 import { LEGAL } from "./Legal";
 import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
 import { parsePhone } from "../phone.core";
@@ -44,6 +48,8 @@ export function Home() {
   const [fresh, setFresh] = useState([]);
   const [shops, setShops] = useState([]);
   const [q, setQ] = useState("");
+  const [typing, setTyping] = useState(false); // true while the search box is being used: the hint stops moving
+  const [browse, setBrowse] = useState(null); // "categories" | "locations": the full searchable list
   useEffect(() => {
     // each row loads on its own, so one slow or failing request never blanks the page
     api("/api/products" + qs({ featured: "true", limit: 8 })).then((r) => setFeatured(r.data || [])).catch(() => {});
@@ -54,6 +60,8 @@ export function Home() {
   // "Just added" shouldn't repeat what is already shown above it
   const shown = new Set([...featured, ...assured].map((p) => p._id));
   const justAdded = fresh.filter((p) => !shown.has(p._id)).slice(0, 8);
+  const hintWords = ["a product", ...topN(meta.categories, 4).shown.map((c) => String(c).toLowerCase())].map((w) => `Search for ${w}`);
+  const hint = useTypewriter(hintWords, !typing && !q);
   const search = (e) => { e.preventDefault(); recentSearches.add(q); navigate("/shop" + qs({ search: q.trim() })); };
 
   // the hero shows real products from the shops (never stock photos); with fewer than three pictures it is text only
@@ -68,7 +76,7 @@ export function Home() {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shops.map((s) => {
       const closed = s.isOpen === false;
       return <Link key={s._id} to={`/shop?shop=${s._id}`} className="group flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-brand-600">
-        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <Img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={24} strokeWidth={1.5}/></div>}</div>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold group-hover:text-brand-700">{s.name}</h3>
           {s.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/>{s.location}</p>}
@@ -87,30 +95,37 @@ export function Home() {
   </section>;
 
   return <main>
+    {browse && <NameBrowser kind={browse} title={browse === "categories" ? "All categories" : "Areas we deliver to"} hrefFor={(n) => (browse === "categories" ? `/shop?category=${encodeURIComponent(n)}` : `/shops?location=${encodeURIComponent(n)}`)} close={() => setBrowse(null)}/>}
     <section className="border-b border-slate-200">
       <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-10 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-12 lg:gap-12">
         <div className={tiles.length === 3 ? "lg:col-span-6" : "lg:col-span-12"}>
           <h1 className="max-w-xl font-display text-[2.4rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">Buy from the shops in your town.</h1>
           <p className="mt-4 max-w-lg text-base text-slate-600 sm:text-lg">Everyday things from local stores, delivered to your door.</p>
           <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a product" aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+            <div className="search-field relative flex-1 rounded-lg">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={18}/>
+              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} placeholder={hint} aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
             </div>
             <button className="btn-primary h-12 px-5">Search</button>
           </form>
           <p className="mt-4 text-sm leading-6 text-slate-600" data-testid="delivering">
             <Truck size={16} className="mr-1.5 inline text-brand-700" style={{ verticalAlign: "-3px" }}/>Delivering in{" "}
-            {meta.locations.map((l, i) => <React.Fragment key={l}>{i > 0 && (i === meta.locations.length - 1 ? " and " : ", ")}<Link to={`/shops?location=${encodeURIComponent(l)}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-brand-600">{l}</Link></React.Fragment>)}.
+            {(() => { const { shown, hidden } = topN(meta.locations, 4, meta.locationsTotal); return <>
+              {shown.map((l, i) => <React.Fragment key={l}>{i > 0 && (i === shown.length - 1 && !hidden ? " and " : ", ")}<Link to={`/shops?location=${encodeURIComponent(l)}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-brand-600">{l}</Link></React.Fragment>)}
+              {hidden > 0 && <>{" and "}<button type="button" onClick={() => setBrowse("locations")} className="font-semibold text-brand-700 underline underline-offset-2">{hidden} more area{hidden === 1 ? "" : "s"}</button></>}.
+            </>; })()}
             {meta.cashOnDelivery && " Pay cash when it arrives."}
           </p>
           <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-            {meta.categories.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700">{c}</Link>)}
+            {(() => { const { shown, hidden } = topN(meta.categories, 10, meta.categoriesTotal); return <>
+              {shown.map((c) => <Link key={c} to={`/shop?category=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-600 hover:text-brand-700">{c}{(meta.newCategories || []).includes(c) && <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">New</span>}</Link>)}
+              {hidden > 0 && <button type="button" onClick={() => setBrowse("categories")} className="shrink-0 rounded-full border border-brand-600 bg-white px-3.5 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">All categories ({hidden} more)</button>}
+            </>; })()}
           </div>
         </div>
         {tiles.length === 3 && <div className="grid h-72 grid-cols-6 grid-rows-2 gap-2 sm:h-96 lg:col-span-6 lg:h-[30rem] lg:gap-3" data-testid="hero-tiles">
           {tiles.map((p, i) => <Link key={p._id} to={productPath(p)} style={{ animationDelay: `${i * 90}ms` }} className={cx("rise group relative overflow-hidden rounded-xl bg-slate-200", tileClass[i])}>
-            <img src={sized(imageOf(p.images), "md")} alt={p.name} decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
+            <Img src={sized(imageOf(p.images), "md")} alt={p.name} decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
             <span className="absolute bottom-2 left-2 right-2 flex max-w-full items-baseline gap-2 rounded-md bg-white/95 px-2.5 py-1.5 text-slate-900 shadow-sm sm:bottom-3 sm:left-3 sm:right-auto">
               <span className="price text-sm font-bold sm:text-base">{money(p.price)}</span>
               <span className="truncate text-xs text-slate-600">{p.shop?.name || p.name}</span>
@@ -153,8 +168,8 @@ export function ProductCard({ p }) {
   return <Link to={productPath(p)} className="group block">
     <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-slate-200/60">
       {img
-        ? <img src={sized(img, "md")} alt={p.name} loading="lazy" decoding="async" className={cx("h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]", out && "opacity-60")}/>
-        : <div className="grid h-full place-items-center text-slate-400"><Package size={32} strokeWidth={1.25}/></div>}
+        ? <Img src={sized(img, "md")} alt={p.name} loading="lazy" decoding="async" className={cx("h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]", out && "opacity-60")}/>
+        : <div className="grid h-full place-items-center text-slate-500"><Package size={32} strokeWidth={1.25}/></div>}
       {off > 0 && !out && <span className="absolute left-2 top-2 rounded bg-ink px-1.5 py-0.5 text-[11px] font-semibold text-white">{off}% off</span>}
       {out && <span className="absolute left-2 top-2 rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">Sold out</span>}
       {p.isAssured && <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-green-700 shadow-sm"><ShieldCheck size={12}/> Assured</span>}
@@ -163,7 +178,7 @@ export function ProductCard({ p }) {
       <h3 className="line-clamp-2 text-sm font-medium leading-snug text-slate-900 sm:text-[15px]">{p.name}</h3>
       <p className="price mt-1 text-sm font-semibold sm:text-base">
         {money(p.price)}
-        {p.comparePrice > p.price && <span className="ml-2 text-xs font-normal text-slate-400 line-through">{money(p.comparePrice)}</span>}
+        {p.comparePrice > p.price && <span className="ml-2 text-xs font-normal text-slate-500 line-through">{money(p.comparePrice)}</span>}
       </p>
       {p.shop?.name && <p className="mt-0.5 truncate text-xs text-slate-500">{p.shop.name}{p.shop.location ? `, ${p.shop.location}` : ""}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
@@ -206,9 +221,9 @@ function FilterSheet({ open, close, values, apply, areas, hideArea }) {
         <div><label className="label" htmlFor="f-sort">Sort by</label>
           <select id="f-sort" className="input mt-1 w-full" value={v.sort} onChange={set("sort")}><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="rating">Top rated</option><option value="name">Name</option></select></div>
         {!hideArea && <div><label className="label" htmlFor="f-area">Delivery area</label>
-          <select id="f-area" className="input mt-1 w-full" value={v.location} onChange={set("location")}><option value="">All areas</option>{areas.map((l) => <option key={l}>{l}</option>)}</select></div>}
+          <NameSelect kind="locations" id="f-area" className="input mt-1 w-full" value={v.location} emptyLabel="All areas" onChange={(x) => setV({ ...v, location: x })}/></div>}
         <div><span className="label">Price (₹)</span>
-          <div className="mt-1 flex items-center gap-2"><input aria-label="Minimum price" className="input w-full" inputMode="numeric" placeholder="Min" value={v.minPrice} onChange={(e) => setV({ ...v, minPrice: e.target.value.replace(/\D/g, "") })}/><span className="text-slate-400">to</span><input aria-label="Maximum price" className="input w-full" inputMode="numeric" placeholder="Max" value={v.maxPrice} onChange={(e) => setV({ ...v, maxPrice: e.target.value.replace(/\D/g, "") })}/></div></div>
+          <div className="mt-1 flex items-center gap-2"><input aria-label="Minimum price" className="input w-full" inputMode="numeric" placeholder="Min" value={v.minPrice} onChange={(e) => setV({ ...v, minPrice: e.target.value.replace(/\D/g, "") })}/><span className="text-slate-500">to</span><input aria-label="Maximum price" className="input w-full" inputMode="numeric" placeholder="Max" value={v.maxPrice} onChange={(e) => setV({ ...v, maxPrice: e.target.value.replace(/\D/g, "") })}/></div></div>
         <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={v.inStock === "true"} onChange={(e) => setV({ ...v, inStock: e.target.checked ? "true" : "" })}/> Show only items in stock</label>
         <label className="mt-3 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={v.assured === "true"} onChange={(e) => setV({ ...v, assured: e.target.checked ? "true" : "" })}/> Assured products only</label>
       </div>
@@ -219,6 +234,7 @@ function FilterSheet({ open, close, values, apply, areas, hideArea }) {
 
 export function Shop({ tell }) {
   const meta = useMeta();
+  const [browseCat, setBrowseCat] = useState(false);
   const [sp, setSp] = useSearchParams();
   const category = sp.get("category") || "";
   const sort = sp.get("sort") || "newest";
@@ -284,7 +300,7 @@ export function Shop({ tell }) {
     let live = true;
     setLoading(true); setFailed(false);
     api("/api/products" + qs({ page, limit: 12, search: sp.get("search"), category, sort, location, shop, minPrice, maxPrice, inStock, assured }))
-      .then((r) => { if (live) { setProducts(r.data || []); setPagination(r.pagination); } })
+      .then((r) => { if (live) { setProducts(r.data || []); setPagination(r.pagination); if (sp.get("search") && !shop) track("search", { q: sp.get("search"), results: r.pagination?.total ?? (r.data || []).length, category }); } })
       .catch((e) => { if (live) { setFailed(true); tell(e.message, "error"); } })
       .finally(() => live && setLoading(false));
     return () => { live = false; };
@@ -309,7 +325,7 @@ export function Shop({ tell }) {
   return <Page>
     <AdStrip placement="catalogue" shop={shop}/>
     {shopInfo ? <header className="mb-6 flex flex-wrap items-start gap-4 sm:mb-8">
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <img src={sized(shopInfo.logo, "sm")} alt={`${shopInfo.name} logo`} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={26} strokeWidth={1.5}/></div>}</div>
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <Img src={sized(shopInfo.logo, "sm")} alt={`${shopInfo.name} logo`} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={26} strokeWidth={1.5}/></div>}</div>
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{shopInfo.name}</h1>
         <p className="mt-1 text-sm text-slate-500">{shopInfo.location}{shopInfo.addressLine ? `, ${shopInfo.addressLine}` : ""}</p>
@@ -326,25 +342,28 @@ export function Shop({ tell }) {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex gap-2 lg:w-96">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17}/>
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={17}/>
             <input value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => { setRecents(recentSearches.list()); setFocused(true); }} onBlur={() => { setTimeout(() => setFocused(false), 150); if (search.trim()) commitSearch(search); }} onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); } }} placeholder="Search products" aria-label="Search products" enterKeyHint="search" className="input w-full pl-10"/>
             {focused && search.trim().length >= 2 && suggestions.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" role="listbox" aria-label="Suggestions">
-              {suggestions.map((x) => <Link key={x._id} to={productPath(x)} onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50" role="option"><span className="truncate">{x.name}</span><span className="shrink-0 text-xs text-slate-400">{x.category}</span></Link>)}
+              {suggestions.map((x) => <Link key={x._id} to={productPath(x)} onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm hover:bg-slate-50" role="option"><span className="truncate">{x.name}</span><span className="shrink-0 text-xs text-slate-500">{x.category}</span></Link>)}
             </div>}
             {focused && !search && recents.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
               <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500"><span>Recent searches</span><button onMouseDown={(e) => e.preventDefault()} onClick={() => { recentSearches.clear(); setRecents([]); }} className="font-medium hover:text-slate-900">Clear</button></div>
-              {recents.map((r) => <div key={r} className="flex items-center hover:bg-slate-50"><button onMouseDown={(e) => e.preventDefault()} onClick={() => pickRecent(r)} className="flex flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm"><Clock size={14} className="text-slate-400"/>{r}</button><button onMouseDown={(e) => e.preventDefault()} onClick={() => { recentSearches.remove(r); setRecents(recentSearches.list()); }} aria-label={`Remove ${r}`} className="px-3 py-2.5 text-slate-400 hover:text-slate-900"><X size={14}/></button></div>)}
+              {recents.map((r) => <div key={r} className="flex items-center hover:bg-slate-50"><button onMouseDown={(e) => e.preventDefault()} onClick={() => pickRecent(r)} className="flex flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm"><Clock size={14} className="text-slate-500"/>{r}</button><button onMouseDown={(e) => e.preventDefault()} onClick={() => { recentSearches.remove(r); setRecents(recentSearches.list()); }} aria-label={`Remove ${r}`} className="px-3 py-2.5 text-slate-500 hover:text-slate-900"><X size={14}/></button></div>)}
             </div>}
           </div>
           <button onClick={() => setSheet(true)} className="btn-secondary relative shrink-0 px-3.5" aria-label="Filters and sorting"><SlidersHorizontal size={17}/><span className="hidden sm:inline">Filters</span>{filterCount > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-[11px] font-bold text-white">{filterCount}</span>}</button>
         </div>
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-1 lg:px-0">
           <button onClick={() => setParam("category", "")} className={chip(!category)}>All</button>
-          {meta.categories.map((c) => <button key={c} onClick={() => setParam("category", c)} className={chip(category === c)}>{c}</button>)}
+          {topN(meta.categories, 12, meta.categoriesTotal).shown.map((c) => <button key={c} onClick={() => setParam("category", c)} className={chip(category === c)}>{c}</button>)}
+          {category && !topN(meta.categories, 12).shown.includes(category) && <button onClick={() => setParam("category", category)} className={chip(true)}>{category}</button>}
+          {topN(meta.categories, 12, meta.categoriesTotal).hidden > 0 && <button onClick={() => setBrowseCat(true)} className="shrink-0 rounded-full border border-brand-600 bg-white px-3.5 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">More ({topN(meta.categories, 12, meta.categoriesTotal).hidden})</button>}
         </div>
       </div>
     </div>
 
+    {browseCat && <NameBrowser kind="categories" title="All categories" onPick={(n) => setParam("category", n)} close={() => setBrowseCat(false)}/>}
     <FilterSheet open={sheet} close={() => setSheet(false)} hideArea={Boolean(shop)} areas={meta.locations} values={{ sort, location, minPrice, maxPrice, inStock, assured }} apply={(v) => { setParams({ sort: v.sort === "newest" ? "" : v.sort, location: v.location, minPrice: v.minPrice, maxPrice: v.maxPrice, inStock: v.inStock, assured: v.assured }); setSheet(false); }}/>
 
     {(activeFilters.length > 0 || shop) && <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -378,7 +397,7 @@ function ReviewSummary({ average, count, breakdown }) {
   if (!count) return null;
   return <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border border-slate-200 bg-white p-4">
     <div><p className="font-display text-4xl font-bold leading-none">{Number(average || 0).toFixed(1)}</p><div className="mt-2"><Stars value={average}/></div><p className="mt-1 text-xs text-slate-500">{count} review{count === 1 ? "" : "s"}</p></div>
-    <ul className="min-w-[200px] flex-1 space-y-1">{[5, 4, 3, 2, 1].map((n) => { const c = breakdown?.[n] || 0; return <li key={n} className="flex items-center gap-2 text-xs text-slate-600"><span className="w-3 text-right">{n}</span><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-600" style={{ width: `${(c / count) * 100}%` }}/></div><span className="w-6 text-right text-slate-400">{c}</span></li>; })}</ul>
+    <ul className="min-w-[200px] flex-1 space-y-1">{[5, 4, 3, 2, 1].map((n) => { const c = breakdown?.[n] || 0; return <li key={n} className="flex items-center gap-2 text-xs text-slate-600"><span className="w-3 text-right">{n}</span><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-600" style={{ width: `${(c / count) * 100}%` }}/></div><span className="w-6 text-right text-slate-500">{c}</span></li>; })}</ul>
   </div>;
 }
 
@@ -470,12 +489,12 @@ function Reviews({ productId, token, signedIn, tell, onChanged, ratings }) {
       <div className="mt-1"><StarPicker value={rating} onChange={setRating}/></div>
       <textarea aria-label="Your review" className="input mt-3 w-full" rows="3" maxLength={1000} placeholder="Share your experience (optional)" value={comment} onChange={(e) => setComment(e.target.value)}/>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {kept.map((u) => <div key={u} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><img src={sized(u, "sm")} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => setKept((k) => k.filter((x) => x !== u))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
-        {files.map((f, i) => <div key={f.url} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><img src={f.url} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => dropNew(i)} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
-        {slots > 0 && <label className="grid h-16 w-16 cursor-pointer place-items-center rounded-lg border border-dashed border-slate-300 text-slate-400 hover:border-slate-500"><Camera size={20}/><span className="sr-only">Add photos</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="sr-only" onChange={pick}/></label>}
+        {kept.map((u) => <div key={u} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><Img src={sized(u, "sm")} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => setKept((k) => k.filter((x) => x !== u))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
+        {files.map((f, i) => <div key={f.url} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><Img src={f.url} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => dropNew(i)} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
+        {slots > 0 && <label className="grid h-16 w-16 cursor-pointer place-items-center rounded-lg border border-dashed border-slate-300 text-slate-500 hover:border-slate-500"><Camera size={20}/><span className="sr-only">Add photos</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="sr-only" onChange={pick}/></label>}
         <span className="text-xs text-slate-500">{slots > 0 ? `Add up to ${REVIEW_PHOTOS} photos` : "Photo limit reached"}</span>
       </div>
-      <button disabled={busy} className="btn-primary mt-3 w-full sm:w-auto">{busy ? "Saving..." : mine ? "Update review" : "Submit review"}</button>
+      <button disabled={busy} aria-busy={busy} className="btn-primary mt-3 w-full sm:w-auto">{busy ? "Saving..." : mine ? "Update review" : "Submit review"}</button>
       <p className="mt-2 text-xs text-slate-500">You can review a product after your order has been delivered.</p>
     </form>}
     {list.length > 1 && <div className="mt-5 flex items-center justify-end gap-2 text-sm"><label htmlFor="rev-sort" className="text-slate-500">Sort by</label><select id="rev-sort" className="input w-auto py-1.5" value={sort} onChange={(e) => setSort(e.target.value)}>{REVIEW_SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>}
@@ -483,7 +502,7 @@ function Reviews({ productId, token, signedIn, tell, onChanged, ratings }) {
       {loading ? <p className="py-2 text-sm text-slate-500">Loading reviews...</p> : list.length ? list.map((r) => <div key={r._id} className="py-4">
         <div className="flex items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><Stars value={r.rating}/><span className="text-sm font-semibold">{r.isMine ? "You" : r.user?.name || "Customer"}</span>{r.verifiedPurchase && <span className="text-xs font-medium text-brand-700">Verified purchase</span>}</div><span className="shrink-0 text-xs text-slate-500">{new Date(r.createdAt).toLocaleDateString()}</span></div>
         {r.comment && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{r.comment}</p>}
-        {r.images?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{r.images.map((u, i) => <button key={u} type="button" onClick={() => setViewer({ images: r.images, index: i })} className="h-20 w-20 overflow-hidden rounded-lg bg-slate-200" aria-label={`Open photo ${i + 1} of ${r.images.length}`}><img src={sized(u, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/></button>)}</div>}
+        {r.images?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{r.images.map((u, i) => <button key={u} type="button" onClick={() => setViewer({ images: r.images, index: i })} className="h-20 w-20 overflow-hidden rounded-lg bg-slate-200" aria-label={`Open photo ${i + 1} of ${r.images.length}`}><Img src={sized(u, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/></button>)}</div>}
         <div className="mt-3 flex items-center gap-4 text-xs">
           {!r.isMine ? <button type="button" onClick={() => vote(r)} aria-pressed={!!r.iVoted} className={cx("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold", r.iVoted ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 text-slate-600 hover:border-slate-500")}><ThumbsUp size={14}/> Helpful{r.helpfulCount > 0 ? ` (${r.helpfulCount})` : ""}</button>
             : <>{r.helpfulCount > 0 && <span className="text-slate-500">{r.helpfulCount} found this helpful</span>}<button type="button" onClick={() => remove(r)} className="font-semibold text-slate-500 hover:text-red-700">Delete</button></>}
@@ -509,7 +528,7 @@ function Lightbox({ images, index, setIndex, close, alt }) {
   return <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90" role="dialog" aria-modal="true" aria-label="Product photos" onClick={close}
     onTouchStart={(e) => { touch.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (touch.current == null || images.length < 2) return; const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); touch.current = null; }}>
     <button onClick={close} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white"><X size={22}/></button>
-    <img src={images[index]} alt={alt} className="max-h-[88dvh] max-w-full object-contain" onClick={(e) => e.stopPropagation()}/>
+    <Img src={images[index]} alt={alt} className="max-h-[88dvh] max-w-full object-contain" onClick={(e) => e.stopPropagation()}/>
     {images.length > 1 && <>
       <button onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous photo" className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white sm:grid"><ChevronLeft size={22}/></button>
       <button onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next photo" className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white sm:grid"><ChevronRight size={22}/></button>
@@ -549,6 +568,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
   const loadProduct = useCallback(() => { setFailed(false); return api(`/api/products/${id}`).then((r) => setP(r.data)).catch((e) => { setFailed(true); tell(e.message, "error"); }).finally(() => setLoading(false)); }, [id, tell]);
   useEffect(() => { setLoading(true); setShot(0); setQty(1); setSize(""); setAdded(false); loadProduct(); }, [loadProduct]);
   useEffect(() => { if (p?._id === id) recentlyViewed.add(p); }, [p, id]);
+  useEffect(() => { if (p?._id && p._id === id) track("product_view", { id: p._id, name: p.name, category: p.category, price: p.price }); }, [p?._id, id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!signedIn) { setWished(false); return; }
     token().then((t) => api("/api/wishlist", { token: t })).then((r) => setWished((r.data || []).some((x) => x._id === id))).catch(() => {});
@@ -580,6 +600,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
         await api("/api/cart/add", { token: await token(), method: "POST", body: { productId: p._id, quantity: qty, size: size || undefined } });
       }
       await refreshCartCount();
+      track("add_to_cart", { id: p._id, name: p.name, category: p.category, price: p.price, qty });
       setAdded(true); window.setTimeout(() => setAdded(false), 2500);
       tell(signedIn ? "Added to cart." : "Added to cart. Sign in at checkout to order.", "success", toCart);
     } catch (e) { tell(e.message, "error"); }
@@ -611,11 +632,11 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => { if (swipe.current == null || imgs.length < 2) return; const dx = e.changedTouches[0].clientX - swipe.current; if (Math.abs(dx) > 50) stepShot(dx < 0 ? 1 : -1); swipe.current = null; }}>
           {imgs[shot]
-            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><img src={imgs[shot]} fetchpriority="high" decoding="async" className="h-full w-full object-cover" alt={p.name}/></button>
-            : <div className="grid h-full place-items-center text-slate-400"><Package size={48} strokeWidth={1.25}/></div>}
+            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><Img src={imgs[shot]} fetchpriority="high" decoding="async" className="h-full w-full object-cover" alt={p.name}/></button>
+            : <div className="grid h-full place-items-center text-slate-500"><Package size={48} strokeWidth={1.25}/></div>}
           {imgs.length > 1 && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">{shot + 1} / {imgs.length}</span>}
         </div>
-        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><img src={sized(src, "sm")} alt={`${p.name}, photo ${i + 1}`} className="h-full w-full object-cover"/></button>)}</div>}
+        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><Img src={sized(src, "sm")} alt={`${p.name}, photo ${i + 1}`} className="h-full w-full object-cover"/></button>)}</div>}
       </div>
 
       <div>
@@ -625,15 +646,15 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
           <button onClick={share} aria-label="Share this product" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50"><Share2 size={18}/></button>
         </div>
         {(p.brand || p.unit) && <p className="mt-1 text-sm text-slate-500">{[p.brand, p.unit].filter(Boolean).join(" · ")}</p>}
-        {p.ratings?.count > 0 && <div className="mt-2 flex items-center gap-2 text-sm text-slate-600"><Stars value={p.ratings.average} size={16}/>{p.ratings.average} <span className="text-slate-400">({p.ratings.count})</span></div>}
+        {p.ratings?.count > 0 && <div className="mt-2 flex items-center gap-2 text-sm text-slate-600"><Stars value={p.ratings.average} size={16}/>{p.ratings.average} <span className="text-slate-500">({p.ratings.count})</span></div>}
         <p className="price mt-4 flex flex-wrap items-baseline gap-x-3 text-3xl font-bold">
           {money(p.price)}
-          {p.comparePrice > p.price && <><span className="text-base font-normal text-slate-400 line-through">{money(p.comparePrice)}</span><span className="text-sm font-semibold text-brand-700">{off}% off</span></>}
+          {p.comparePrice > p.price && <><span className="text-base font-normal text-slate-500 line-through">{money(p.comparePrice)}</span><span className="text-sm font-semibold text-brand-700">{off}% off</span></>}
         </p>
         <p className={cx("mt-2 text-sm font-medium", p.stock > 0 ? (p.stock <= 5 ? "text-amber-700" : "text-brand-700") : "text-red-700")}>{p.stock > 0 ? (p.stock <= 5 ? `Only ${p.stock} left` : "In stock") : "Currently out of stock"}</p>
 
         <ul className="mt-4 space-y-1.5 text-sm text-slate-700">
-          <li className="flex items-center gap-2"><Truck size={16} className="text-brand-700"/>Delivered in {meta.locations.join(" and ")}. Delivery fee is shown on your order slip.</li>
+          <li className="flex items-center gap-2"><Truck size={16} className="text-brand-700"/>Delivered in {areasText(meta.locations, 4, meta.locationsTotal)}. Delivery fee is shown on your order slip.</li>
           {meta.cashOnDelivery && <li className="flex items-center gap-2"><ShoppingBag size={16} className="text-brand-700"/>Pay on delivery available</li>}
           <li className="flex items-center gap-2"><RotateCcw size={16} className="text-brand-700"/><span>Damaged or wrong item? Tell us within {BUSINESS.returnWindowHours} hours. <Link to="/legal/refunds" className="font-medium underline">Returns policy</Link></span></li>
         </ul>
@@ -641,7 +662,7 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
         {p.shop?.name && <Link to={`/shop?shop=${p.shop._id}`} className="mt-5 flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-400">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-500"><Store size={18}/></span>
           <span className="min-w-0 flex-1"><span className="block text-xs text-slate-500">Sold by</span><span className="block truncate text-sm font-semibold">{p.shop.name}{p.shop.location ? `, ${p.shop.location}` : ""}</span></span>
-          <ChevronRight size={16} className="text-slate-400"/>
+          <ChevronRight size={16} className="text-slate-500"/>
         </Link>}
 
         {p.sizes?.length > 0 && <div className="mt-6"><span className="label">Size</span><div className="mt-2 flex flex-wrap gap-2">{p.sizes.map((s) => <button type="button" onClick={() => setSize(s)} aria-pressed={size === s} className={cx("min-w-[44px] rounded-lg border px-3.5 py-2 text-sm font-semibold", size === s ? "border-ink bg-ink text-white" : "border-slate-300 bg-white hover:border-slate-900")} key={s}>{s}</button>)}</div></div>}
@@ -653,8 +674,8 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
             <span className="w-7 text-center text-sm font-semibold" aria-live="polite">{qty}</span>
             <button type="button" aria-label="Increase" disabled={qty >= (p.stock || 1)} className="grid h-11 w-10 place-items-center" onClick={() => setQty(Math.min(p.stock || 1, qty + 1))}><Plus size={16}/></button>
           </div>
-          <button disabled={!p.stock} onClick={add} className="btn-primary h-11 flex-1">{added ? <><Check size={18}/> Added</> : <><ShoppingBag size={18}/> Add to cart</>}</button>
-          <button onClick={toggleWish} aria-label={wished ? "Remove from wishlist" : "Save to wishlist"} aria-pressed={wished} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50"><Heart size={19} className={wished ? "fill-red-600 text-red-600" : "text-slate-600"}/></button>
+          <button disabled={!p.stock} onClick={add} className="btn-primary h-11 flex-1">{added ? <><svg className="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Added</> : <><ShoppingBag size={18}/> Add to cart</>}</button>
+          <button onClick={toggleWish} aria-label={wished ? "Remove from wishlist" : "Save to wishlist"} aria-pressed={wished} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50"><Heart size={19} className={wished ? "heart-on fill-red-600 text-red-600" : "text-slate-600"}/></button>
         </div>
 
         <div className="mt-8 border-t border-slate-200 pt-6"><h2 className="text-sm font-semibold">About this product</h2><p className="mt-2 whitespace-pre-line leading-7 text-slate-700">{p.description}</p></div>
@@ -696,7 +717,7 @@ function GuestCartView() {
       <FreeDeliveryBar subtotal={total}/>
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {items.map((it) => <li key={`${it.id}-${it.size}`} className="flex gap-3 py-4 sm:gap-4">
-          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img loading="lazy" decoding="async" src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
+          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <Img loading="lazy" decoding="async" src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{it.name}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p></div><p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p></div>
             <div className="mt-auto flex items-center justify-between pt-3">
@@ -717,12 +738,12 @@ function GuestCartView() {
 }
 
 /** One product row in the cart. */
-function CartLine({ it, update, remove }) {
+function CartLine({ it, update, remove, busy }) {
   const p = it.product || {};
   const stock = Number(p.stock);
   const gone = p.isActive === false || stock === 0;
   return <li className="flex gap-3 py-4 sm:gap-4">
-                      <Link to={p._id ? `/product/${p._id}` : "#"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt={p.name || ""}/>}</Link>
+                      <Link to={p._id ? `/product/${p._id}` : "#"} aria-label={p.name || "Product"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <Img src={sized(imageOf(p.images), "sm")} width="96" height="96" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" alt=""/>}</Link>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{p.name || "Product"}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p>
@@ -730,8 +751,8 @@ function CartLine({ it, update, remove }) {
                           <p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p>
                         </div>
                         <div className="mt-auto flex items-center justify-between pt-3">
-                          <div className="flex items-center gap-2"><button className="qty" aria-label="Decrease" onClick={() => update(it, it.quantity - 1)}><Minus size={15}/></button><span className="w-6 text-center text-sm font-semibold">{it.quantity}</span><button className="qty" aria-label="Increase" disabled={stock > 0 && it.quantity >= stock} onClick={() => update(it, it.quantity + 1)}><Plus size={15}/></button></div>
-                          <button onClick={() => remove(it)} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-700"><Trash2 size={15}/> Remove</button>
+                          <div className="flex items-center gap-2"><button type="button" className="qty" aria-label={it.quantity <= 1 ? `Remove ${p.name || "item"}` : `Decrease quantity of ${p.name || "item"}`} disabled={busy} onClick={() => update(it, it.quantity - 1)}><Minus size={15}/></button><span className="w-6 text-center text-sm font-semibold" role="status" aria-label={`Quantity ${it.quantity}`}>{it.quantity}</span><button type="button" className="qty" aria-label={`Increase quantity of ${p.name || "item"}`} disabled={busy || gone || (stock > 0 && it.quantity >= stock)} aria-busy={busy} onClick={() => update(it, it.quantity + 1)}><Plus size={15}/></button>{stock > 0 && it.quantity >= stock && <span className="text-xs text-slate-500">Max available</span>}</div>
+                          <button type="button" disabled={busy} aria-busy={busy} onClick={() => remove(it)} className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-medium text-slate-500 hover:text-red-700 disabled:opacity-50"><Trash2 size={15} aria-hidden="true"/> Remove</button>
                         </div>
                       </div>
                     </li>;
@@ -762,22 +783,35 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const load = useCallback(async () => { if (!signedIn) { setLoading(false); return; } setFailed(false); try { const t = await token(); const [r, q] = await Promise.all([api("/api/cart", { token: t }), api(quotePath({ coupon: getCoupon(), points: getUsePoints() }), { token: t }).catch(() => null)]); setCart(r.cart || r.data); setQuote(q?.data || null); } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); } }, [signedIn, token, tell]);
+  const haveCart = useRef(false); // once a cart is on screen, a failed refresh must not replace it with an error page
+  const load = useCallback(async () => { if (!signedIn) { setLoading(false); return; } setFailed(false); try { const t = await token(); const [r, q] = await Promise.all([api("/api/cart", { token: t }), api(quotePath({ coupon: getCoupon(), points: getUsePoints() }), { token: t }).catch(() => null)]); setCart(r.cart || r.data); setQuote(q?.data || null); haveCart.current = true; } catch (e) { if (!haveCart.current) setFailed(true); tell(e.message, "error"); } finally { setLoading(false); } }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
   const idOf = (item) => item.product?._id || item.product;
-  const update = async (item, quantity) => { try { await api(`/api/cart/item/${idOf(item)}`, { token: await token(), method: "PUT", body: { quantity, size: item.size } }); await load(); await refreshCartCount(); } catch (e) { tell(e.message, "error"); } };
+  const lineKey = (item) => `${idOf(item)}-${item.size || ""}`;
+  const [busyLines, setBusyLines] = useState(() => new Set()); // lines with a change on its way: their buttons wait, so quick taps cannot cross over
+  const guard = async (item, fn) => {
+    const k = lineKey(item);
+    if (busyLines.has(k)) return;
+    setBusyLines((s) => new Set(s).add(k));
+    try { await fn(); } finally { setBusyLines((s) => { const n = new Set(s); n.delete(k); return n; }); }
+  };
+  const update = (item, quantity) => {
+    if (quantity < 1) return remove(item); // going below 1 is a removal, with Undo
+    return guard(item, async () => { try { await api(`/api/cart/item/${idOf(item)}`, { token: await token(), method: "PUT", body: { quantity, size: item.size } }); await load(); await refreshCartCount(); } catch (e) { tell(e.message, "error"); } });
+  };
   const undo = async (item) => { try { await api("/api/cart/add", { token: await token(), method: "POST", body: { productId: idOf(item), quantity: item.quantity, size: item.size || undefined } }); await load(); await refreshCartCount(); } catch (e) { tell(e.message, "error"); } };
-  const remove = async (item) => {
+  const remove = (item) => guard(item, async () => {
     try {
       await api(`/api/cart/item/${idOf(item)}` + qs({ size: item.size }), { token: await token(), method: "DELETE" });
       await load(); await refreshCartCount();
       tell(`${item.product?.name || "Item"} removed.`, "success", { label: "Undo", onClick: () => undo(item) });
     } catch (e) { tell(e.message, "error"); }
-  };
+  });
 
   const items = cart?.items || [];
   const groups = groupCart(items, quote);
-  const blocked = quote && !quote.canCheckout && quote.issues?.length ? quote.issues[0] : null;
+  // block checkout whenever the server says it cannot go ahead, even if it gave no reason
+  const blocked = quote && !quote.canCheckout ? (quote.issues?.[0] || { name: "Something in your cart", message: "can't be checked out right now" }) : null;
   return <Page className="max-w-5xl">
     <Steps current={0}/>
     <PageTitle>Cart</PageTitle>
@@ -792,7 +826,7 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
                     <h3 className="font-semibold">{g.shop?.name || BUSINESS.name}{g.shop?.location && <span className="ml-2 text-xs font-normal text-slate-500">{g.shop.location}</span>}</h3>
                     {g.shop && g.shop.isOpen === false && <span className="text-xs font-semibold text-red-700">{g.shop.hours?.text || "Closed right now"}</span>}
                   </div>
-                  <ul className="divide-y divide-slate-200 border-y border-slate-200">{g.items.map((it, i) => <CartLine key={`${it.product?._id || i}-${it.size}`} it={it} update={update} remove={remove}/>)}</ul>
+                  <ul className="divide-y divide-slate-200 border-y border-slate-200">{g.items.map((it, i) => <CartLine key={`${it.product?._id || i}-${it.size}`} it={it} update={update} remove={remove} busy={busyLines.has(lineKey(it))}/>)}</ul>
                 </section>)}
               </div>
               <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 lg:sticky lg:top-24">
@@ -800,7 +834,7 @@ export function Cart({ token, signedIn, refreshCartCount, tell }) {
                 <CouponBox quote={quote} onChange={load}/>
                 <dl className="mt-4 space-y-2 text-sm">
                   <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="price font-medium">{money(quote ? quote.summary.subtotal : cart.totalAmount)}</dd></div>
-                  <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-400">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added when you order</span>}</dd></div>
+                  <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-500">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added when you order</span>}</dd></div>
                   {quote?.coupon && quote.summary.shippingDiscount > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="font-medium">Free delivery</dd></div>}
                   {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
           {quote?.loyalty?.applied > 0 && <div className="flex justify-between text-green-700"><dt>Points used</dt><dd className="price font-medium">−{money(quote.loyalty.applied)}</dd></div>}
@@ -847,7 +881,7 @@ export function AddressFields({ form, setForm, locations, errors = {}, token }) 
     <div><label className="label" htmlFor="a-name">Recipient name</label><input id="a-name" className={cls("fullName")} autoComplete="name" value={form.fullName} onChange={set("fullName")} {...bad("fullName")}/><Err k="fullName"/></div>
     <div><label className="label" htmlFor="a-phone">Mobile number</label><PhoneField id="a-phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} invalid={!!errors.phone} describedBy={errors.phone ? "err-phone" : undefined}/><Err k="phone"/></div>
     <div className="sm:col-span-2"><label className="label" htmlFor="a-street">Street address</label><input id="a-street" className={cls("street")} autoComplete="street-address" value={form.street} onChange={set("street")} {...bad("street")}/><Err k="street"/></div>
-    <div><label className="label" htmlFor="a-area">Delivery area</label><select id="a-area" className={cls("location")} value={form.location} onChange={set("location")} {...bad("location")}><option value="">Select area</option>{locations.map((l) => <option key={l}>{l}</option>)}</select><Err k="location"/></div>
+    <div><label className="label" htmlFor="a-area">Delivery area</label><NameSelect kind="locations" id="a-area" className={cls("location")} value={form.location} emptyLabel="Select area" onChange={(v) => setForm({ ...form, location: v })} invalid={!!errors.location} describedBy={errors.location ? "err-location" : undefined}/><Err k="location"/></div>
     <div><label className="label" htmlFor="a-landmark">Landmark (optional)</label><input id="a-landmark" className="input mt-1 w-full" value={form.landmark} onChange={set("landmark")}/></div>
     <div><label className="label" htmlFor="a-city">City or town</label><input id="a-city" className={cls("city")} value={form.city} onChange={set("city")} {...bad("city")}/><Err k="city"/></div>
     <div><label className="label" htmlFor="a-state">State</label><input id="a-state" className={cls("state")} value={form.state} onChange={set("state")} {...bad("state")}/><Err k="state"/></div>
@@ -862,6 +896,8 @@ const choice = (on) => cx("flex cursor-pointer gap-3 rounded-lg border p-4 trans
 
 export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
   const attemptKey = useRef(null); // one key per checkout attempt, so a retry or double tap can't place the order twice
+  const inflight = useRef(false); // set at once on submit: state updates are too slow to stop a very fast double tap
+  const savedAddress = useRef({ sig: "", id: "" }); // a new address is saved once per attempt, then reused on retry
   const BUSINESS = useBusiness();
   usePageTitle("Checkout");
   const meta = useMeta();
@@ -893,17 +929,25 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
     } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); }
   }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
+  const startedCheckout = useRef(false);
+  useEffect(() => { // one "started checkout" per visit to this page, once the cart has loaded
+    if (!loading && !startedCheckout.current && cart?.items?.length) { startedCheckout.current = true; track("begin_checkout", { items: cart.items.length, value: Number(cart.totalAmount) || 0 }); }
+  }, [loading, cart]);
   // the delivery fee depends on the chosen address's area, so ask the server again when it changes
   const quoted = useRef("");
+  const area = addressId ? "" : String(form.location || ""); // for a new address, the area they pick decides the fee
   useEffect(() => {
     if (!signedIn || loading) return;
-    if (quoted.current === "") { quoted.current = addressId || "-"; return; } // the first quote came with the page
-    if (quoted.current === (addressId || "-")) return;
-    quoted.current = addressId || "-";
-    (async () => { try { const q = await api(quotePath({ addressId, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); setQuote(q?.data || null); } catch { /* keep the last quote; the server re-checks when the order is placed */ } })();
-  }, [addressId, signedIn, loading, token]);
+    const sig = `${addressId || "-"}|${area}`;
+    if (quoted.current === "") { quoted.current = sig; return; } // the first quote came with the page
+    if (quoted.current === sig) return;
+    quoted.current = sig;
+    let dead = false;
+    (async () => { try { const q = await api(quotePath({ addressId, location: area, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); if (!dead) setQuote(q?.data || null); } catch { /* keep the last quote; the server re-checks when the order is placed */ } })();
+    return () => { dead = true; };
+  }, [addressId, area, signedIn, loading, token]);
 
-  const reloadQuote = async () => { try { const q = await api(quotePath({ addressId, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); setQuote(q?.data || null); } catch { /* the server re-checks when the order is placed */ } };
+  const reloadQuote = async () => { try { const q = await api(quotePath({ addressId, location: area, coupon: getCoupon(), points: getUsePoints() }), { token: await token() }); setQuote(q?.data || null); } catch { /* the server re-checks when the order is placed */ } };
 
   // fill in what the account already knows
   useEffect(() => {
@@ -920,24 +964,31 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (inflight.current) return;
     if (addressId && addresses.find((x) => x._id === addressId)?.phoneMissing) { tell("Add a mobile number to this address first.", "error"); return; }
     if (!addressId) {
       const found = validateAddress(form);
       setErrors(found);
       if (Object.keys(found).length) { tell("Please fix the highlighted fields.", "error"); focusFirstError(); return; }
     }
+    inflight.current = true;
     setBusy(true);
     try {
       const t = await token();
       if (!attemptKey.current) attemptKey.current = newAttemptKey();
-      const body = { paymentMethod: payment, notes: notes || undefined, idempotencyKey: attemptKey.current, couponCode: quote?.coupon?.code || undefined, usePoints: quote?.loyalty?.applied > 0 || undefined };
+      // if the price refresh failed, still send what the customer applied: the server checks it again
+      const body = { paymentMethod: payment, notes: notes || undefined, idempotencyKey: attemptKey.current, couponCode: quote ? quote.coupon?.code || undefined : getCoupon() || undefined, usePoints: quote ? quote.loyalty?.applied > 0 || undefined : getUsePoints() || undefined };
       if (addressId) {
         body.addressId = addressId;
       } else {
         const address = { ...Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, form[k]])), ...(hasPin(form) ? pinFields(form) : {}), phone: normalizePhone(form.phone) };
         if (saveAddress) {
-          const saved = await api("/api/address", { token: t, method: "POST", body: { ...address, isDefault: !addresses.length } });
-          body.addressId = saved.data._id;
+          const sig = JSON.stringify(address);
+          if (savedAddress.current.sig !== sig) { // saved once: a retry after a failed order must not make a second copy
+            const saved = await api("/api/address", { token: t, method: "POST", body: { ...address, isDefault: !addresses.length } });
+            savedAddress.current = { sig, id: saved.data._id };
+          }
+          body.addressId = savedAddress.current.id;
         } else {
           body.shippingAddress = address;
         }
@@ -945,8 +996,9 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
 
       const placed = await api("/api/orders", { token: t, method: "POST", body });
       attemptKey.current = null; // placed: the next checkout is a new attempt
+      savedAddress.current = { sig: "", id: "" };
       setCoupon(""); setUsePoints(false); // a coupon is used up with the order; points are asked for again next time
-      await refreshCartCount();
+      try { await refreshCartCount(); } catch { /* the order is placed; a failed badge refresh must not look like a failed order */ }
 
       let paid = false;
       if (placed.payment) {
@@ -959,10 +1011,12 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
           return;
         }
       }
+      track("purchase", { value: placed.summary?.totalAmount ?? (placed.data || []).reduce((n, o) => n + (Number(o.totalAmount) || 0), 0), items: cart?.items?.length || 0, method: payment });
       navigate("/order-success", { state: { orders: placed.data || [], summary: placed.summary || null, method: payment, paid } });
     } catch (err) {
       tell(err.message, "error");
     } finally {
+      inflight.current = false;
       setBusy(false);
     }
   };
@@ -1010,15 +1064,15 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
         <h2 className="font-semibold">Order summary</h2>
         {quote ? <div className="mt-4 space-y-4">{quote.groups.map((g) => <div key={g.shop?._id || "platform"}>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{g.shop?.name || BUSINESS.name}</p>
-          <ul className="mt-1.5 space-y-1.5">{g.items.map((it, i) => <li key={i} className="flex justify-between gap-3 text-sm"><span className="text-slate-600">{it.name} <span className="text-slate-400">× {it.quantity}</span></span><span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span></li>)}</ul>
+          <ul className="mt-1.5 space-y-1.5">{g.items.map((it, i) => <li key={i} className="flex justify-between gap-3 text-sm"><span className="text-slate-600">{it.name} <span className="text-slate-500">× {it.quantity}</span></span><span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span></li>)}</ul>
         </div>)}</div>
-        : <ul className="mt-4 space-y-2.5">{items.map((it, i) => <li key={i} className="flex justify-between gap-3 text-sm"><span className="text-slate-600">{it.product?.name || "Product"} <span className="text-slate-400">× {it.quantity}</span></span><span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span></li>)}</ul>}
+        : <ul className="mt-4 space-y-2.5">{items.map((it, i) => <li key={i} className="flex justify-between gap-3 text-sm"><span className="text-slate-600">{it.product?.name || "Product"} <span className="text-slate-500">× {it.quantity}</span></span><span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span></li>)}</ul>}
         <div className="my-4 border-t border-slate-200"/>
         <CouponBox quote={quote} onChange={reloadQuote}/>
         <PointsBox loyalty={quote?.loyalty} onChange={reloadQuote}/>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="price font-medium">{money(quote ? quote.summary.subtotal : cart.totalAmount)}</dd></div>
-          <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-400">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added on your order slip</span>}</dd></div>
+          <div className="flex justify-between"><dt className="text-slate-600">Delivery{quote?.delivery?.location ? ` to ${quote.delivery.location}` : ""}</dt><dd className="price font-medium">{quote?.summary?.shippingDiscount > 0 && <s className="mr-1.5 font-normal text-slate-500">{money(quote.summary.shippingDiscount)}</s>}{quote ? feeText(quote.summary.shippingCost) : <span className="text-slate-500">Added on your order slip</span>}</dd></div>
           {quote?.coupon && quote.summary.shippingDiscount > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="font-medium">Free delivery</dd></div>}
                   {quote?.coupon && quote.summary.discount - (quote.loyalty?.applied || 0) > 0 && <div className="flex justify-between text-green-700"><dt>Coupon {quote.coupon.code}</dt><dd className="price font-medium">−{money(quote.summary.discount - (quote.loyalty?.applied || 0))}</dd></div>}
           {quote?.loyalty?.applied > 0 && <div className="flex justify-between text-green-700"><dt>Points used</dt><dd className="price font-medium">−{money(quote.loyalty.applied)}</dd></div>}
@@ -1028,7 +1082,7 @@ export function Checkout({ token, signedIn, user, refreshCartCount, tell }) {
         </dl>
         <p className="mt-3 text-xs leading-5 text-slate-500">{quote?.delivery?.addForFree != null && <b className="block text-brand-700">Add {money(quote.delivery.addForFree)} more for free delivery. </b>}Items from different shops arrive as separate orders, with one delivery fee for all. {gst ? "" : "No GST is added; prices are final."}</p>
         {unavailable && <div className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-medium text-red-800">{quote?.issues?.length ? <ul className="space-y-1">{quote.issues.map((x, i) => <li key={i}><b>{x.name}</b> {x.message}.</li>)}</ul> : "An item in your cart is no longer available."} <Link to="/cart" className="underline">Update your cart</Link></div>}
-        <button disabled={busy || noPayment || unavailable} className="btn-primary mt-5 w-full">{busy ? "Please wait..." : payment === "online" ? "Place order and pay" : "Place order"}</button>
+        <button disabled={busy || noPayment || unavailable} aria-busy={busy} className="btn-primary mt-5 w-full">{busy ? "Please wait..." : payment === "online" ? "Place order and pay" : "Place order"}</button>
         <p className="mt-3 text-center text-xs text-slate-500">By placing your order you agree to our <Link to="/legal/terms" className="underline">terms</Link> and <Link to="/legal/refunds" className="underline">returns policy</Link>.</p>
       </aside>
     </form>
@@ -1101,7 +1155,7 @@ export function OrderSuccess() {
       <ol className="mt-3 space-y-3 text-sm">
         {[["The shop accepts and packs your order.", Store], ["A delivery partner picks it up and brings it to you.", Truck], [cod ? "You pay the delivery partner in cash." : "Your delivery arrives. Check it before you accept.", ShoppingBag]].map(([t, Icon], i) => <li key={i} className="flex items-start gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"><Icon size={15}/></span><span className="pt-0.5">{t}</span></li>)}
       </ol>
-      <p className="mt-4 text-xs text-slate-500">We deliver in {meta.locations.join(" and ")}. You will see each step on the Orders page.</p>
+      <p className="mt-4 text-xs text-slate-500">We deliver in {areasText(meta.locations, 4, meta.locationsTotal)}. You will see each step on the Orders page.</p>
     </section>
 
     <div className="no-print mt-6 flex flex-col gap-2 sm:flex-row">
@@ -1205,7 +1259,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
     <PageTitle>Orders</PageTitle>
     <RepeatOrders token={token} tell={tell} refreshCartCount={refreshCartCount} goCart={() => navigate("/cart")} reloadKey={repeatKey}/>
     {!loading && !failed && orders.length > 0 && <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Filter orders">
-      {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{label} <span className={tab === k ? "text-white/70" : "text-slate-400"}>{orders.filter((o) => inTab(o, k)).length}</span></button>)}
+      {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{label} <span className={tab === k ? "text-white/70" : "text-slate-500"}>{orders.filter((o) => inTab(o, k)).length}</span></button>)}
     </div>}
     <div className="space-y-4">{loading ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-44"/>) : failed ? <ErrorState title="Could not load your orders" onRetry={() => { setLoading(true); load(); }}/> : shown.length ? shown.map((o) => {
       const awaitingPayment = o.paymentMethod === "razorpay" && o.paymentStatus === "pending" && o.orderStatus !== "cancelled";
@@ -1219,8 +1273,8 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
         <RefundLine refund={o.refund}/>
         {o.orderStatus === "cancelled" && (o.cancelledBy || o.cancelReason) && <p className="mt-2 text-xs text-slate-600">Cancelled by {o.cancelledBy === "customer" ? "you" : o.cancelledBy === "shop" ? (shopName(o) || "the shop") : "our team"}{cancelLabel(meta, o) ? <>: <b>{cancelLabel(meta, o)}</b></> : ""}{o.cancelNote ? ` (${o.cancelNote})` : ""}.</p>}
         <ul className="mt-4 space-y-3 border-t border-slate-100 pt-4">{(o.items || []).map((it, i) => <li key={i} className="flex items-center gap-3 text-sm">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt={it.name || it.product?.name || ""}/>}</div>
-          <span className="min-w-0 flex-1 text-slate-700">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""} <span className="text-slate-400">× {it.quantity}</span></span>
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <Img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt={it.name || it.product?.name || ""}/>}</div>
+          <span className="min-w-0 flex-1 text-slate-700">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""} <span className="text-slate-500">× {it.quantity}</span></span>
           <span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span>
         </li>)}</ul>
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-sm"><span className="text-slate-500">{o.shippingCost ? `Includes ${money(o.shippingCost)} delivery` : "Total"}</span><strong className="price text-base">{money(o.totalAmount)}</strong></div>
@@ -1254,11 +1308,12 @@ export function Account({ token, signedIn, user, role, tell }) {
   const { openUserProfile } = useClerk();
   const { canInstall, install } = useInstall();
   const [addresses, setAddresses] = useState([]);
+  const [addrState, setAddrState] = useState("loading"); // "loading" | "ready" | "failed": an empty list is only "no addresses" once it has really loaded
   const [editing, setEditing] = useState(null); // null | "new" | address
   const [form, setForm] = useState({ ...blankAddress, type: "Home", isDefault: false });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const load = useCallback(async () => { if (!signedIn) return; try { const r = await api("/api/address", { token: await token() }); setAddresses(Array.isArray(r.data) ? r.data : []); } catch (e) { tell(e.message, "error"); } }, [signedIn, token, tell]);
+  const load = useCallback(async () => { if (!signedIn) return; try { const r = await api("/api/address", { token: await token() }); setAddresses(Array.isArray(r.data) ? r.data : []); setAddrState("ready"); } catch (e) { setAddrState("failed"); tell(e.message, "error"); } }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
 
   const startNew = () => { setForm({ ...blankAddress, type: "Home", isDefault: !addresses.length, fullName: user?.fullName || "", phone: normalizePhone(user?.primaryPhoneNumber?.phoneNumber) }); setErrors({}); setEditing("new"); };
@@ -1290,19 +1345,21 @@ export function Account({ token, signedIn, user, role, tell }) {
 
   return <Page narrow>
     <div className="flex items-center gap-4">
-      <img src={user?.imageUrl} className="h-14 w-14 rounded-full bg-slate-200" alt=""/>
+      <Img src={user?.imageUrl} className="h-14 w-14 rounded-full bg-slate-200" alt=""/>
       <div className="min-w-0 flex-1"><h1 className="truncate font-display text-xl font-bold">{user?.fullName || "Customer"}</h1><p className="truncate text-sm text-slate-500">{user?.primaryEmailAddress?.emailAddress}</p></div>
       <button onClick={() => openUserProfile()} className="btn-secondary shrink-0 px-3 py-2 text-xs"><UserRound size={14}/> Edit profile</button>
     </div>
 
     <ul className="mt-6 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-      {links.map(([to, Icon, label]) => <li key={label}><Link to={to} className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50"><Icon size={19} className="text-slate-500" strokeWidth={1.75}/><span className="flex-1 text-sm font-medium">{label}</span><ChevronRight size={16} className="text-slate-400"/></Link></li>)}
-      {canInstall && <li><button onClick={install} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50"><Download size={19} className="text-slate-500" strokeWidth={1.75}/><span className="flex-1 text-sm font-medium">Install the app</span><ChevronRight size={16} className="text-slate-400"/></button></li>}
+      {links.map(([to, Icon, label]) => <li key={label}><Link to={to} className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50"><Icon size={19} className="text-slate-500" strokeWidth={1.75}/><span className="flex-1 text-sm font-medium">{label}</span><ChevronRight size={16} className="text-slate-500"/></Link></li>)}
+      {canInstall && <li><button onClick={install} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50"><Download size={19} className="text-slate-500" strokeWidth={1.75}/><span className="flex-1 text-sm font-medium">Install the app</span><ChevronRight size={16} className="text-slate-500"/></button></li>}
     </ul>
 
     <section className="mt-10">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Delivery addresses</h2>{!editing && <button onClick={startNew} className="btn-primary px-4 py-2"><Plus size={16}/> Add</button>}</div>
-      {!editing && <div className="mt-4 space-y-3">{addresses.length ? addresses.map((a) => <div key={a._id} className="rounded-xl border border-slate-200 bg-white p-4">
+      {!editing && addrState === "loading" && <div className="mt-4 space-y-3" aria-busy="true"><Skeleton className="h-24"/><Skeleton className="h-24"/></div>}
+      {!editing && addrState === "failed" && addresses.length === 0 && <ErrorState title="Could not load your addresses" onRetry={() => { setAddrState("loading"); load(); }}/>}
+      {!editing && addrState === "ready" && <div className="mt-4 space-y-3">{addresses.length ? addresses.map((a) => <div key={a._id} className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="text-sm"><p className="font-semibold">{a.fullName || "Recipient"} {a.phone && !a.phoneMissing && <span className="font-normal text-slate-500">· {a.phone}</span>}</p><div className="mt-1 flex gap-1.5"><Pill tone="gray">{a.type}</Pill>{a.isDefault && <Pill tone="blue">default</Pill>}{a.phoneMissing && <Pill tone="amber">no mobile number</Pill>}</div>{a.phoneMissing && <FixPhone address={a} token={token} tell={tell} onSaved={load}/>}<p className="mt-2 text-slate-600">{a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}</p>{a.location && <p className="text-xs text-slate-500">{a.location}{a.landmark ? ` · near ${a.landmark}` : ""}</p>}</div>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{!a.isDefault && <button onClick={() => makeDefault(a)} className="btn-secondary px-3 py-1.5 text-xs">Make default</button>}<button onClick={() => startEdit(a)} className="btn-secondary px-3 py-1.5 text-xs"><Edit3 size={14}/> Edit</button><a href={mapsLink(a)} target="_blank" rel="noreferrer" className="btn-secondary px-3 py-1.5 text-xs"><MapPin size={14}/> Map</a><button onClick={() => remove(a)} className="btn-secondary px-3 py-1.5 text-xs text-red-700"><Trash2 size={14}/> Delete</button></div>
       </div>) : <p className="text-sm text-slate-500">No saved addresses yet.</p>}</div>}
@@ -1345,6 +1402,7 @@ export function Shops({ tell }) {
   usePageTitle("Shops");
   const meta = useMeta();
   const [sp, setSp] = useSearchParams();
+  const [browseLoc, setBrowseLoc] = useState(false);
   const location = sp.get("location") || "";
   const [search, setSearch] = useState("");
   const [shops, setShops] = useState([]);
@@ -1360,20 +1418,22 @@ export function Shops({ tell }) {
     return () => { live = false; clearTimeout(t); };
   }, [location, search, tell, retry]);
   return <Page>
+    {browseLoc && <NameBrowser kind="locations" title="Areas we deliver to" onPick={(n) => setSp({ location: n }, { replace: true })} close={() => setBrowseLoc(false)}/>}
     <AdStrip placement="shops" className="mb-8"/>
     <PageTitle sub={`Every product on ${brand.name} comes from one of these shops.`}>Shops</PageTitle>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="relative sm:w-80"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search shops" aria-label="Search shops" className="input w-full pl-10"/></div>
+      <div className="relative sm:w-80"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={17}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search shops" aria-label="Search shops" className="input w-full pl-10"/></div>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <button onClick={() => setSp({}, { replace: true })} className={chip(!location)}>All areas</button>
-        {meta.locations.map((l) => <button key={l} onClick={() => setSp({ location: l }, { replace: true })} className={chip(location === l)}>{l}</button>)}
+        {topN(meta.locations, 8).shown.map((l) => <button key={l} onClick={() => setSp({ location: l }, { replace: true })} className={chip(location === l)}>{l}</button>)}
+        {topN(meta.locations, 8, meta.locationsTotal).hidden > 0 && <button onClick={() => setBrowseLoc(true)} className={cx("shrink-0 rounded-full border bg-white px-3.5 py-1.5 text-sm font-medium", location && !topN(meta.locations, 8).shown.includes(location) ? "border-brand-600 text-brand-700" : "border-slate-300 text-slate-700")}>{location && !topN(meta.locations, 8).shown.includes(location) ? location : `More areas (${topN(meta.locations, 8, meta.locationsTotal).hidden})`}</button>}
       </div>
     </div>
     <div className="mt-6">
       {loading ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24"/>)}</div>
         : failed ? <ErrorState title="Could not load shops" onRetry={() => setRetry((n) => n + 1)}/>
           : shops.length ? <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-400"><Store size={24} strokeWidth={1.5}/></div>}</div>
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <Img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={24} strokeWidth={1.5}/></div>}</div>
             <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.hours?.text || (s.isOpen === false ? "Closed now" : "Open")}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
           </Link>)}</div> : <Empty title="No shops found" detail="Try another area or search."/>}
     </div>
@@ -1399,7 +1459,7 @@ export function NotificationsPage({ token, signedIn, tell }) {
   return <Page narrow>
     <PageTitle right={unread > 0 && <button onClick={readAll} className="btn-secondary px-3 py-2 text-xs">Mark all read</button>}>Notifications</PageTitle>
     {loading ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16"/>)}</div> : failed ? <ErrorState title="Could not load notifications" onRetry={() => { setLoading(true); load(); }}/> : items.length
-      ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{items.map((n) => <li key={n._id}><button onClick={() => open(n)} className={cx("block w-full px-4 py-3.5 text-left hover:bg-slate-50", !n.isRead && "bg-brand-50/60")}><p className="text-sm font-semibold">{n.title}</p>{n.body && <p className="mt-0.5 text-sm text-slate-600">{n.body}</p>}<p className="mt-1 text-xs text-slate-400">{new Date(n.createdAt).toLocaleString()}</p></button></li>)}</ul>
+      ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{items.map((n) => <li key={n._id}><button onClick={() => open(n)} className={cx("block w-full px-4 py-3.5 text-left hover:bg-slate-50", !n.isRead && "bg-brand-50/60")}><p className="text-sm font-semibold">{n.title}</p>{n.body && <p className="mt-0.5 text-sm text-slate-600">{n.body}</p>}<p className="mt-1 text-xs text-slate-500">{new Date(n.createdAt).toLocaleString()}</p></button></li>)}</ul>
       : <Empty title="You are all caught up" detail="Order updates will show up here."/>}
   </Page>;
 }
@@ -1413,6 +1473,13 @@ export function NotificationBell({ token }) {
     try { const r = await api("/api/notifications?limit=10", { token: await token() }); setItems(r.data || []); setUnread(r.unreadCount || 0); } catch { /* non-critical */ }
   }, [token]);
   useEffect(() => { load(); const i = setInterval(load, 60000); return () => clearInterval(i); }, [load]);
+  const button = useRef(null);
+  useEffect(() => { // Escape closes the list and puts the focus back on the bell
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const openItem = async (n) => {
     setOpen(false);
@@ -1422,12 +1489,12 @@ export function NotificationBell({ token }) {
   const readAll = async () => { try { await api("/api/notifications/read-all", { token: await token(), method: "PUT" }); load(); } catch { /* ignore */ } };
 
   return <div className="relative">
-    <button onClick={() => { setOpen(!open); if (!open) load(); }} className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-200/60" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open}><Bell size={20}/>{unread > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}</button>
+    <button ref={button} aria-haspopup="true" onClick={() => { setOpen(!open); if (!open) load(); }} className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-200/60" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open}><Bell size={20}/>{unread > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}</button>
     {open && <>
       <div className="fixed inset-0 z-40" onClick={() => setOpen(false)}/>
       <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><span className="text-sm font-semibold">Notifications</span>{unread > 0 && <button onClick={readAll} className="text-xs font-semibold text-brand-700">Mark all read</button>}</div>
-        <div className="max-h-[60vh] overflow-y-auto">{items.length ? items.map((n) => <button key={n._id} onClick={() => openItem(n)} className={cx("block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50", !n.isRead && "bg-brand-50/60")}><p className="text-sm font-semibold">{n.title}</p>{n.body && <p className="mt-0.5 text-xs text-slate-600">{n.body}</p>}<p className="mt-1 text-[11px] text-slate-400">{new Date(n.createdAt).toLocaleString()}</p></button>) : <p className="p-6 text-center text-sm text-slate-500">You are all caught up.</p>}</div>
+        <div className="max-h-[60vh] overflow-y-auto">{items.length ? items.map((n) => <button key={n._id} onClick={() => openItem(n)} className={cx("block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50", !n.isRead && "bg-brand-50/60")}><p className="text-sm font-semibold">{n.title}</p>{n.body && <p className="mt-0.5 text-xs text-slate-600">{n.body}</p>}<p className="mt-1 text-[11px] text-slate-500">{new Date(n.createdAt).toLocaleString()}</p></button>) : <p className="p-6 text-center text-sm text-slate-500">You are all caught up.</p>}</div>
         <Link to="/notifications" onClick={() => setOpen(false)} className="block border-t border-slate-100 px-4 py-3 text-center text-sm font-semibold text-brand-700 hover:bg-slate-50">See all</Link>
       </div>
     </>}
