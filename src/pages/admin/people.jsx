@@ -6,7 +6,7 @@ import { Edit3, ImagePlus, Plus, ShieldOff, ShieldCheck, Store, Trash2, Truck } 
 import { api, money } from "../../api";
 import { useMeta } from "../../meta";
 import { useList } from "../../useList";
-import { Empty, Loading, Pager, Pill, cx, prettify } from "../../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, prettify } from "../../ui";
 import { Field, Modal, PayoutFields, SearchBox, SectionHead, Seg, Table, day, statusTone, useSearch } from "./common";
 
 const ROLES = ["user", "shop_owner", "delivery_partner", "admin"];
@@ -16,7 +16,7 @@ export function Users({ token, tell, manageShop, manageDriver }) {
   const [role, setRole] = useState("");
   const [page, setPage] = useState(1);
   const [text, setText, q] = useSearch(() => setPage(1));
-  const { data, pagination, loading, reload } = useList("/api/admin/users", { role, page, limit: 20, search: q }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/users", { role, page, limit: 20, search: q }, token, tell);
   const [detail, setDetail] = useState(null);
 
   const act = async (fn, ok) => { try { await fn(); tell(ok); await reload(); } catch (e) { tell(e.message, "error"); } };
@@ -26,7 +26,7 @@ export function Users({ token, tell, manageShop, manageDriver }) {
 
   return <>
     <SectionHead title="Users" detail="Every account. Change roles, block abusive accounts, or open a profile to see their orders and shop / driver profile."><SearchBox value={text} onChange={setText} placeholder="Name or email"/><Seg options={[["", "All"], ...ROLES.map((r) => [r, prettify(r)])]} value={role} onChange={(r) => { setRole(r); setPage(1); }}/></SectionHead>
-    {loading ? <Loading/> : <Table head={["User", "Role", "Joined", "Status", "Actions"]}>{data.map((u) => <tr key={u._id}>
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : <Table head={["User", "Role", "Joined", "Status", "Actions"]}>{data.map((u) => <tr key={u._id}>
       <td className="px-5 py-4"><button onClick={() => open(u)} className="text-left"><p className="font-bold hover:text-indigo-600">{u.name || "—"}</p><p className="text-xs text-slate-500">{u.email || "no email"}</p></button></td>
       <td className="px-5 py-4"><select className="input py-1.5 text-xs" value={u.role} onChange={(e) => setRoleOf(u, e.target.value)}>{[...new Set([...ROLES, u.role])].map((r) => <option key={r} value={r}>{prettify(r)}</option>)}</select></td>
       <td className="px-5 py-4 text-slate-500">{day(u.createdAt)}</td>
@@ -49,7 +49,7 @@ export function ShopsAdmin({ token, tell, manage }) {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [text, setText, q] = useSearch(() => setPage(1));
-  const { data, pagination, loading, reload } = useList("/api/admin/shops", { status, page, limit: 15, search: q }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/shops", { status, page, limit: 15, search: q }, token, tell);
   const [editing, setEditing] = useState(null); // shop | "new"
 
   const setState = async (shop, next) => {
@@ -62,7 +62,7 @@ export function ShopsAdmin({ token, tell, manage }) {
   return <>
     <SectionHead title="Shops" detail="Create shops for any user, edit every detail, set a custom commission, hand a shop to a new owner, or step into its workspace and manage it yourself."><SearchBox value={text} onChange={setText} placeholder="Shop name"/><button onClick={() => setEditing("new")} className="btn-primary"><Plus size={16}/> Add shop</button></SectionHead>
     <div className="mb-4"><Seg options={[["", "All"], "pending", "approved", "rejected", "suspended"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/></div>
-    {loading ? <Loading/> : data.length ? <div className="space-y-3">{data.map((s) => <div key={s._id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <div className="space-y-3">{data.map((s) => <div key={s._id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex min-w-0 items-center gap-4"><div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-300">{s.logo ? <img src={s.logo} className="h-full w-full object-cover" alt=""/> : <Store size={22}/>}</div>
         <div className="min-w-0"><p className="truncate font-extrabold">{s.name} <Pill tone={statusTone(s.status)}>{s.status}</Pill></p><p className="text-sm text-slate-500">{s.phone} · {s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</p><p className="text-xs text-slate-500">Owner: {s.owner?.name || "—"} ({s.owner?.email || "no email"}) · commission {s.commissionRate != null ? `${(s.commissionRate * 100).toFixed(1)}% (custom)` : "platform default"}{s.payout?.method ? "" : " · no payout account"}{s.statusReason ? ` · ${s.statusReason}` : ""}</p></div></div>
       <div className="flex flex-wrap gap-2"><button onClick={() => manage(s)} className="btn-primary px-3 py-2 text-xs">Manage shop</button><button onClick={() => setEditing(s)} className="btn-secondary px-3 py-2 text-xs"><Edit3 size={14}/> Edit</button>
@@ -131,7 +131,7 @@ export function DriversAdmin({ token, tell, manage }) {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [text, setText, q] = useSearch(() => setPage(1));
-  const { data, pagination, loading, reload } = useList("/api/admin/delivery-partners", { status, page, limit: 15, search: q }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/delivery-partners", { status, page, limit: 15, search: q }, token, tell);
   const [editing, setEditing] = useState(null);
 
   const setState = async (d, next) => {
@@ -142,7 +142,7 @@ export function DriversAdmin({ token, tell, manage }) {
   return <>
     <SectionHead title="Delivery partners" detail="Add drivers directly, edit their details and payout account, or open their workspace to accept and run jobs on their behalf."><SearchBox value={text} onChange={setText} placeholder="Name or phone"/><button onClick={() => setEditing("new")} className="btn-primary"><Plus size={16}/> Add driver</button></SectionHead>
     <div className="mb-4"><Seg options={[["", "All"], "pending", "approved", "rejected", "suspended"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/></div>
-    {loading ? <Loading/> : data.length ? <div className="space-y-3">{data.map((d) => <div key={d._id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <div className="space-y-3">{data.map((d) => <div key={d._id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex min-w-0 items-center gap-4"><div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-300">{d.photo ? <img src={d.photo} className="h-full w-full object-cover" alt=""/> : <Truck size={22}/>}</div>
         <div className="min-w-0"><p className="truncate font-extrabold">{d.fullName} <Pill tone={statusTone(d.status)}>{d.status}</Pill> {d.status === "approved" && <Pill tone={d.isAvailable ? "green" : "gray"}>{d.isAvailable ? "online" : "offline"}</Pill>}</p>
           <p className="text-sm text-slate-500">{d.phone} · {prettify(d.vehicleType)}{d.vehicleNumber ? ` ${d.vehicleNumber}` : ""}{d.serviceLocations?.length ? ` · ${d.serviceLocations.join("/")}` : ""}</p><p className="text-xs text-slate-500">{d.user?.name || "—"} ({d.user?.email || "no email"}) · {d.completedDeliveries || 0} deliveries{d.payout?.method ? "" : " · no payout account"}{d.statusReason ? ` · ${d.statusReason}` : ""}</p></div></div>

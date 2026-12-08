@@ -8,14 +8,16 @@ import { FestivalsAdmin } from "./festivals";
 import { enabledToSave } from "../../festivals.core";
 import { AD_PLACEMENT_LABELS } from "../../ads";
 import { useList } from "../../useList";
-import { Empty, Loading, Pager, Pill, cx, prettify } from "../../ui";
+import { EntityPicker } from "../../EntityPicker";
+import { onlineFirst } from "../../entitypick.core";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, prettify } from "../../ui";
 import { Field, Modal, SectionHead, Seg, Stat, Table, day, statusTone, when } from "./common";
 
 /* ------------------------------------------------------------------- Ads */
 export function AdsAdmin({ token, tell }) {
   const [status, setStatus] = useState("pending");
   const [page, setPage] = useState(1);
-  const { data, pagination, loading, reload } = useList("/api/admin/ads", { status, page, limit: 12 }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/ads", { status, page, limit: 12 }, token, tell);
   const [editing, setEditing] = useState(null);
   const moderate = async (ad, next) => {
     let reason;
@@ -26,7 +28,7 @@ export function AdsAdmin({ token, tell }) {
   return <>
     <SectionHead title="Advertisements" detail="Create ads for any shop, choose where they appear, boost with priority and watch impressions and clicks. Shop-submitted ads wait here for approval."><button onClick={() => setEditing("new")} className="btn-primary"><Plus size={16}/> New ad</button></SectionHead>
     <div className="mb-4"><Seg options={[["", "All"], "pending", "approved", "rejected", "draft"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/></div>
-    {loading ? <Loading/> : data.length ? <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => {
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => {
       const ctr = ad.impressions ? ((ad.clicks / ad.impressions) * 100).toFixed(1) : "0.0";
       return <div key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{ad.image && <img src={ad.image} alt={ad.title} className="h-40 w-full object-cover"/>}
         <div className="p-5"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold">{ad.title}</h3><Pill tone={statusTone(ad.status)}>{ad.status}</Pill></div>
@@ -42,6 +44,10 @@ export function AdsAdmin({ token, tell }) {
   </>;
 }
 
+const APPROVED = { status: "approved" };
+const shopLabel = (s) => [s.name, s.location].filter(Boolean).join(" · ");
+const driverLabel = (d) => `${d.fullName} · ${d.isAvailable ? "online" : "offline"}${d.serviceLocations?.length ? ` · ${d.serviceLocations.join("/")}` : ""}`;
+
 export const PLACEMENTS = ["home", "catalogue", "shops", "product"];
 
 /** Placement checkboxes shared by the admin and shop-owner ad forms. */
@@ -51,16 +57,15 @@ export function PlacementPicker({ value, onChange }) {
 
 function AdForm({ ad, token, tell, close, done }) {
   const meta = useMeta();
-  const [shops, setShops] = useState([]);
   const [f, setF] = useState({ shop: ad?.shop?._id || "", title: ad?.title || "", description: ad?.description || "", startsAt: ad?.startsAt?.slice(0, 10) || "", endsAt: ad?.endsAt?.slice(0, 10) || "", priority: ad?.priority ?? 0, status: ad?.status || "approved", product: ad?.product || "" });
   const [placements, setPlacements] = useState(ad?.placements?.length ? ad.placements : ["home"]);
   const [locs, setLocs] = useState(ad?.targetLocations || []);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
-  useEffect(() => { (async () => { try { setShops((await api("/api/admin/shops" + qs({ status: "approved", limit: 100 }), { token: await token() })).data || []); } catch { /* optional */ } })(); }, [token]);
   const submit = async (e) => {
     e.preventDefault();
+    if (!f.shop) { tell("Choose a shop for this ad.", "error"); return; }
     if (!ad && !file) { tell("Add an image for the ad.", "error"); return; }
     { const e = adDatesError(f.startsAt, f.endsAt); if (e) { tell(e, "error"); return; } }
     setBusy(true);
@@ -80,7 +85,7 @@ function AdForm({ ad, token, tell, close, done }) {
   };
   return <Modal wide title={ad ? "Edit advertisement" : "New advertisement"} close={close}><form onSubmit={submit} className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Shop *"><select required className="input w-full" value={f.shop} onChange={set("shop")}><option value="">Choose a shop</option>{shops.map((s) => <option key={s._id} value={s._id}>{s.name} · {s.location}</option>)}{ad?.shop && !shops.some((s) => s._id === ad.shop._id) && <option value={ad.shop._id}>{ad.shop.name}</option>}</select></Field>
+      <Field label="Shop *"><EntityPicker path="/api/admin/shops" fixed={APPROVED} token={token} value={f.shop} picked={ad?.shop} onChange={(id) => setF((s) => ({ ...s, shop: id }))} label={shopLabel} placeholder="Search shops by name" ariaLabel="Shop"/></Field>
       <Field label="Status"><select className="input w-full" value={f.status} onChange={set("status")}>{["approved", "pending", "draft", "rejected"].map((s) => <option key={s}>{s}</option>)}</select></Field>
       <Field label="Title *" className="sm:col-span-2"><input required className="input w-full" value={f.title} onChange={set("title")}/></Field>
       <Field label="Description" className="sm:col-span-2"><textarea rows="2" className="input w-full" value={f.description} onChange={set("description")}/></Field>
@@ -101,7 +106,7 @@ export function DeliveriesAdmin({ token, tell, manageDriver }) {
   const [tab, setTab] = useState("unassigned");
   const [page, setPage] = useState(1);
   const params = tab === "unassigned" ? { unassigned: "true", page, limit: 15 } : { status: tab === "all" ? "" : tab, page, limit: 15 };
-  const { data, pagination, loading, reload } = useList("/api/admin/deliveries", params, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/deliveries", params, token, tell);
   const [assigning, setAssigning] = useState(null);
 
   const override = async (job) => {
@@ -117,7 +122,7 @@ export function DeliveriesAdmin({ token, tell, manageDriver }) {
   return <>
     <SectionHead title="Deliveries" detail="Dispatch orders that are ready, follow every active job, and step in when a driver can't update the status himself."/>
     <div className="mb-4"><Seg options={[["unassigned", "Needs a driver"], ["assigned", "Waiting for driver"], ["accepted", "Accepted"], ["picked_up", "Picked up"], ["on_the_way", "On the way"], ["delivered", "Delivered"], ["failed", "Failed"], ["all", "All"]]} value={tab} onChange={(t) => { setTab(t); setPage(1); }}/></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={tab === "unassigned" ? "Every ready order has a driver." : "No deliveries in this state."}/> : tab === "unassigned" ?
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={tab === "unassigned" ? "Every ready order has a driver." : "No deliveries in this state."}/> : tab === "unassigned" ?
       <Table head={["Order", "Shop", "Total", "Payment", "Placed", "Actions"]}>{data.map((o) => <tr key={o._id}><td className="px-5 py-4 font-bold">{o.orderNumber}</td><td className="px-5 py-4 text-slate-500">{o.shop?.name || "Platform"}</td><td className="px-5 py-4 font-bold">{money(o.totalAmount)}</td><td className="px-5 py-4"><Pill tone={o.paymentStatus === "paid" ? "green" : "amber"}>{o.paymentMethod === "cod" ? "COD" : o.paymentStatus}</Pill></td><td className="px-5 py-4 text-slate-500">{when(o.createdAt)}</td><td className="px-5 py-4"><div className="flex justify-end"><button onClick={() => setAssigning(o)} className="btn-primary px-3 py-2 text-xs"><Truck size={14}/> Assign driver</button></div></td></tr>)}</Table> :
       <Table min={900} head={["Order", "Route", "Driver", "COD", "Status", "Updated", "Actions"]}>{data.map((j) => <tr key={j._id}>
         <td className="px-5 py-4"><p className="font-bold">{j.order?.orderNumber}</p><p className="text-xs text-slate-500">{money(j.order?.totalAmount)}</p></td><td className="px-5 py-4 text-xs text-slate-500"><p>{j.shop?.name || j.pickup?.name}</p><p>→ {j.drop?.fullName}, {j.drop?.location || j.drop?.city}</p></td>
@@ -129,13 +134,11 @@ export function DeliveriesAdmin({ token, tell, manageDriver }) {
 }
 
 export function AssignDriver({ order, token, tell, close, done }) {
-  const [drivers, setDrivers] = useState(null);
   const [driverId, setDriverId] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { (async () => { try { setDrivers((await api("/api/admin/delivery-partners" + qs({ status: "approved", limit: 100 }), { token: await token() })).data || []); } catch (e) { tell(e.message, "error"); setDrivers([]); } })(); }, [token, tell]);
   const submit = async (e) => { e.preventDefault(); setBusy(true); try { await api("/api/admin/deliveries", { token: await token(), method: "POST", body: { orderId: order._id, driverId } }); tell("Delivery partner assigned."); done(); } catch (err) { tell(err.message, "error"); } finally { setBusy(false); } };
   return <Modal title="Assign delivery partner" subtitle={`Order ${order.orderNumber}${order.shop?.name ? ` · pickup from ${order.shop.name}` : ""}`} close={close}><form onSubmit={submit}>
-    {drivers === null ? <Loading/> : drivers.length ? <select required className="input w-full" value={driverId} onChange={(e) => setDriverId(e.target.value)}><option value="">Select a driver</option>{[...drivers].sort((a, b) => Number(b.isAvailable) - Number(a.isAvailable)).map((d) => <option key={d._id} value={d._id}>{d.fullName} · {d.isAvailable ? "online" : "offline"}{d.serviceLocations?.length ? ` · ${d.serviceLocations.join("/")}` : ""}</option>)}</select> : <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">No approved delivery partners yet.</p>}
+    <EntityPicker path="/api/admin/delivery-partners" fixed={APPROVED} token={token} value={driverId} onChange={setDriverId} label={driverLabel} sortRows={onlineFirst} placeholder="Search delivery partners by name" ariaLabel="Delivery partner"/>
     <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy || !driverId} className="btn-primary">{busy ? "Assigning..." : "Assign"}</button></div></form></Modal>;
 }
 
@@ -143,10 +146,10 @@ export function AssignDriver({ order, token, tell, close, done }) {
 export function Activity({ token, tell }) {
   const [page, setPage] = useState(1);
   const [prefix, setPrefix] = useState("");
-  const { data, pagination, loading } = useList("/api/admin/activity-logs", { page, limit: 40, action: prefix }, token, tell);
+  const { data, pagination, loading, failed, reload } = useList("/api/admin/activity-logs", { page, limit: 40, action: prefix }, token, tell);
   return <>
     <SectionHead title="Activity log" detail="Every admin action (and every action taken while acting as a shop or driver) is recorded here."><Seg options={[["", "All"], ["shop", "Shops"], ["driver", "Drivers"], ["settlement", "Payouts"], ["ad", "Ads"], ["order", "Orders"], ["settings", "Settings"], ["user", "Users"]]} value={prefix} onChange={(p) => { setPrefix(p); setPage(1); }}/></SectionHead>
-    {loading ? <Loading/> : data.length ? <Table head={["When", "Who", "Action", "Target", "Details"]}>{data.map((l) => <tr key={l._id}><td className="whitespace-nowrap px-5 py-3 text-slate-500">{when(l.createdAt)}</td><td className="px-5 py-3 font-bold">{l.actorName || "—"}</td><td className="px-5 py-3"><Pill tone="blue">{l.action}</Pill></td><td className="px-5 py-3 text-xs text-slate-500">{l.targetType}{l.targetId ? ` ${String(l.targetId).slice(-6)}` : ""}</td><td className="max-w-xs truncate px-5 py-3 text-xs text-slate-500">{l.meta ? JSON.stringify(l.meta) : ""}</td></tr>)}</Table> : <Empty title="No activity" detail="Nothing recorded yet."/>}
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <Table head={["When", "Who", "Action", "Target", "Details"]}>{data.map((l) => <tr key={l._id}><td className="whitespace-nowrap px-5 py-3 text-slate-500">{when(l.createdAt)}</td><td className="px-5 py-3 font-bold">{l.actorName || "—"}</td><td className="px-5 py-3"><Pill tone="blue">{l.action}</Pill></td><td className="px-5 py-3 text-xs text-slate-500">{l.targetType}{l.targetId ? ` ${String(l.targetId).slice(-6)}` : ""}</td><td className="max-w-xs truncate px-5 py-3 text-xs text-slate-500">{l.meta ? JSON.stringify(l.meta) : ""}</td></tr>)}</Table> : <Empty title="No activity" detail="Nothing recorded yet."/>}
     <Pager pagination={pagination} onPage={setPage}/></>;
 }
 

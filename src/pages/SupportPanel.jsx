@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Plus, Send } from "lucide-react";
 import { api } from "../api";
 import { useList } from "../useList";
-import { Empty, Loading, Pager, Pill, cx, prettify, DialogBehavior } from "../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, prettify, DialogBehavior } from "../ui";
 
 const CATEGORIES = ["order", "payment", "delivery", "account", "shop", "other"];
 const STATUSES = ["open", "in_progress", "resolved", "closed"];
@@ -19,14 +19,14 @@ export function SupportPanel({ token, tell, admin = false }) {
   const [status, setStatus] = useState(admin ? "open" : "");
   const [page, setPage] = useState(1);
   const path = admin ? "/api/admin/tickets" : "/api/support";
-  const { data, pagination, loading, reload } = useList(path, admin ? { status, page, limit: 15 } : {}, token, tell);
+  const { data, pagination, loading, reload, failed } = useList(path, admin ? { status, page, limit: 15 } : {}, token, tell);
 
   if (openId) return <Thread id={openId} token={token} tell={tell} admin={admin} back={() => { setOpenId(null); reload(); }}/>;
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">{admin ? "Support tickets" : "Help & support"}</h2><p className="mt-1 text-sm text-slate-500">{admin ? "Customers, shops and drivers can raise tickets. Reply here and update the status." : "Having trouble with an order, payment or payout? Raise a ticket and the store team will reply here."}</p></div>
       {admin ? <div className="flex gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200">{["", ...STATUSES].map((s) => <button key={s} onClick={() => { setStatus(s); setPage(1); }} className={cx("rounded-lg px-3 py-1.5 text-xs font-bold capitalize", status === s ? "bg-indigo-600 text-white" : "text-slate-500")}>{s ? prettify(s) : "All"}</button>)}</div>
         : <button onClick={() => setCreating(true)} className="btn-primary"><Plus size={16}/> New ticket</button>}</div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No tickets" detail={admin ? "Nothing in this view." : "You haven't raised any tickets."}/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="No tickets" detail={admin ? "Nothing in this view." : "You haven't raised any tickets."}/> :
       <div className="space-y-3">{data.map((t) => <button key={t._id} onClick={() => setOpenId(t._id)} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left hover:shadow">
         <div className="min-w-0"><p className="truncate font-extrabold">{t.subject}</p><p className="text-xs text-slate-500">{prettify(t.category)} · {admin && t.user ? `${t.user.name || t.user.email} (${prettify(t.user.role)}) · ` : ""}updated {when(t.updatedAt)}</p></div><Pill tone={tone(t.status)}>{prettify(t.status)}</Pill></button>)}</div>}
     <Pager pagination={pagination} onPage={setPage}/>

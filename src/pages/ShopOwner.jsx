@@ -4,8 +4,11 @@ import { Download, Edit3, ImagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { api, download, imageOf, money, sized } from "../api";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { useList } from "../useList";
+import { EntityPicker } from "../EntityPicker";
+
+const NO_FILTER = {};
 import { Bars, Delta, SalesChart } from "../charts";
-import { Empty, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify, DialogBehavior } from "../ui";
+import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify, DialogBehavior } from "../ui";
 import { adDatesError, maskTail, maskUpi, parseStock } from "../input.core";
 import { ProductModal } from "./Admin";
 import { Stock } from "./StockManager";
@@ -27,11 +30,11 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
   const shop = me?.shop;
   const [tab, setTab] = useState("overview");
   const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState(false); // every hook runs before the early return below
   if (!shop || (!exit && shop.status !== "approved")) return <BlockedCard noun="Shop" entry={shop}/>;
 
   // manualOpen is the owner's own switch; isOpen / hours is the live answer (switch AND opening hours)
   const manualOpen = shop.manualOpen !== false;
-  const [closing, setClosing] = useState(false);
   const toggleOpen = () => { if (manualOpen) setClosing(true); else setOpenState(""); };
   const setOpenState = async (reason) => {
     setClosing(false);
@@ -110,7 +113,7 @@ function Products({ token, tell }) {
   const [q, setQ] = useState("");
   const [lowStock, setLowStock] = useState(false);
   useEffect(() => { const t = setTimeout(() => { setQ(search.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [search]);
-  const { data, pagination, loading, reload } = useList("/api/shop/products", { page, limit: 12, search: q, lowStock: lowStock ? "true" : "" }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/shop/products", { page, limit: 12, search: q, lowStock: lowStock ? "true" : "" }, token, tell);
   const [editing, setEditing] = useState(null);
   const [modal, setModal] = useState(false);
 
@@ -128,7 +131,7 @@ function Products({ token, tell }) {
       <div className="flex flex-wrap items-center gap-2"><div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16}/><input className="input pl-9" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)}/></div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={lowStock} onChange={(e) => { setLowStock(e.target.checked); setPage(1); }}/> Low stock</label>
         <button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={16}/> Add product</button></div></div>
-    {loading && !data.length ? <Loading/> : !data.length ? <Empty title={search ? "No products match" : "No products yet"} detail={search ? "Try another search." : "Add your first product to start selling."}/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading && !data.length ? <Loading/> : !data.length ? <Empty title={search ? "No products match" : "No products yet"} detail={search ? "Try another search." : "Add your first product to start selling."}/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Product</th><th className="px-5 py-4">Category</th><th className="px-5 py-4">Price</th><th className="px-5 py-4">Stock</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{data.map((p) => <tr key={p._id}>
@@ -147,7 +150,7 @@ function ShopOrders({ token, tell }) {
   const meta = useMeta();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
-  const { data, pagination, loading, reload } = useList("/api/shop/orders", { page, limit: 10, status }, token, tell, { poll: 30000 }); // new orders appear without a refresh
+  const { data, pagination, loading, reload, failed } = useList("/api/shop/orders", { page, limit: 10, status }, token, tell, { poll: 30000 }); // new orders appear without a refresh
   const [busyId, setBusyId] = useState("");
   const [canAssign, setCanAssign] = useState(false);
   const [dispatchInfo, setDispatchInfo] = useState(""); // why the assign button is hidden
@@ -176,7 +179,7 @@ function ShopOrders({ token, tell }) {
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Orders</h2><p className="mt-1 text-sm text-slate-500">Accept new orders and follow their delivery. Online orders appear once they're paid.</p></div>
       <div className="flex flex-wrap items-center gap-2"><select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{meta.orderStatuses.map((s) => <option key={s} value={s}>{statusLabel(meta, s)}</option>)}</select>
         <button type="button" className="btn-secondary" onClick={async () => { try { await download("/api/shop/orders/export.csv", await token(), "my-orders.csv"); } catch (e) { tell(e.message, "error"); } }}><Download size={16}/> Export last 30 days</button></div></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No orders" detail="New orders will show up here."/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="No orders" detail="New orders will show up here."/> :
       <div className="space-y-4">{data.map((o) => {
         const d = o.delivery;
         return <article key={o._id} className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -232,7 +235,7 @@ function AssignDriverModal({ order, token, tell, close, done }) {
 
 /* ------------------------------------------------------------------- Ads */
 function Ads({ token, tell }) {
-  const { data, loading, reload } = useList("/api/shop/ads", {}, token, tell);
+  const { data, loading, reload, failed } = useList("/api/shop/ads", {}, token, tell);
   const [editing, setEditing] = useState(null);
   const [modal, setModal] = useState(false);
   const remove = async (ad) => {
@@ -242,7 +245,7 @@ function Ads({ token, tell }) {
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Advertisements</h2><p className="mt-1 text-sm text-slate-500">Ads are shown to customers after an admin approves them. Editing an ad sends it for review again.</p></div>
       <button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={16}/> New ad</button></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="No advertisements" detail="Create an ad to promote your shop."/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="No advertisements" detail="Create an ad to promote your shop."/> :
       <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => <article key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {ad.image && <img src={ad.image} className="h-40 w-full object-cover" alt=""/>}
         <div className="p-5"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold">{ad.title}</h3><Pill tone={adTone(ad.status)}>{ad.status}</Pill></div>
@@ -262,8 +265,6 @@ function AdModal({ ad, token, tell, close, done }) {
   const [locs, setLocs] = useState(ad?.targetLocations || []);
   const [placements, setPlacements] = useState(ad?.placements?.length ? ad.placements : ["home"]);
   const [product, setProduct] = useState(ad?.product || "");
-  const [myProducts, setMyProducts] = useState([]);
-  useEffect(() => { (async () => { try { setMyProducts((await api("/api/shop/products?limit=100", { token: await token() })).data || []); } catch { /* optional */ } })(); }, [token]);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -297,7 +298,7 @@ function AdModal({ ad, token, tell, close, done }) {
       <div className="grid gap-4 sm:grid-cols-2"><div><label className="label" htmlFor="so-3">Starts</label><input id="so-3" type="date" className="input mt-1 w-full" value={f.startsAt} onChange={set("startsAt")}/></div><div><label className="label" htmlFor="so-4">Ends</label><input id="so-4" type="date" className="input mt-1 w-full" value={f.endsAt} onChange={set("endsAt")}/></div></div>
       <div><label className="label">Show in (none = everywhere)</label><NameMulti kind="locations" values={locs} onChange={setLocs}/></div>
       <div><label className="label">Where should it appear?</label><div className="mt-2"><PlacementPicker value={placements} onChange={setPlacements}/></div></div>
-      <div><label className="label" htmlFor="so-5">Link to one of your products (optional)</label><select id="so-5" className="input mt-1 w-full" value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Link to my shop</option>{myProducts.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></div>
+      <div><label className="label" htmlFor="so-5">Link to one of your products (optional)</label><EntityPicker id="so-5" path="/api/shop/products" fixed={NO_FILTER} token={token} value={product} onChange={setProduct} label={(p) => p.name} emptyLabel="Link to my shop" selectedText="Linked product" placeholder="Search your products" className="mt-1" ariaLabel="Link to one of your products"/></div>
       <div><label className="label">Image</label>{ad?.image && !file && <img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
         <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></div>
     </div>
@@ -357,7 +358,7 @@ function Payouts({ token, tell }) {
     </div>
 
     <div className="mb-3 mt-8 flex items-center justify-between"><h3 className="font-extrabold">Settlement history</h3><button onClick={exp} className="btn-secondary px-3 py-2 text-xs"><Download size={14}/> Export CSV</button></div>
-    {list.loading ? <Loading/> : !list.data.length ? <Empty title="No payouts yet" detail="Settlements appear here after your orders are delivered and reconciled."/> :
+    {list.failed ? <ErrorState onRetry={list.reload}/> : list.loading ? <Loading/> : !list.data.length ? <Empty title="No payouts yet" detail="Settlements appear here after your orders are delivered and reconciled."/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Period</th><th className="px-5 py-4">Orders</th><th className="px-5 py-4">Sales</th><th className="px-5 py-4">Commission</th><th className="px-5 py-4">Adjustment</th><th className="px-5 py-4">You get</th><th className="px-5 py-4">Status</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{list.data.map((s) => <tr key={s._id}><td className="px-5 py-4"><button onClick={() => view(s)} className="font-semibold text-indigo-600">{day(s.periodFrom)} – {day(s.periodTo)}</button></td><td className="px-5 py-4">{s.ordersCount}</td><td className="px-5 py-4">{money(s.grossSales)}</td><td className="px-5 py-4">{money(s.commission)}</td><td className="px-5 py-4">{s.adjustment ? <span title={s.adjustmentNote}>{money(s.adjustment)}</span> : "—"}</td><td className="px-5 py-4 font-bold">{money(s.netPayable)}</td>

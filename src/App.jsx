@@ -19,7 +19,7 @@ import { useMeta } from "./meta";
 import { BrandHead, useBrand } from "./brand";
 import { reportError } from "./errorReport";
 import { PrivatePagesGuard, useSeo } from "./seo";
-import { AuthPrompt, BackToTop, ConfirmProvider, Loading, Logo, Notice, OfflineBanner, Page, cx, usePageTitle } from "./ui";
+import { AuthPrompt, BackToTop, ConfirmProvider, ErrorState, Loading, Logo, Notice, OfflineBanner, Page, cx, usePageTitle } from "./ui";
 import {
   Account, Cart, Checkout, Home, NotificationBell, NotificationsPage, OrderSuccess, Orders, ProductDetail,
   Shop, Shops, Wishlist,
@@ -55,6 +55,7 @@ export default function App() {
   const [role, setRole] = useState("guest");
   const [me, setMe] = useState(null);
   const [roleLoading, setRoleLoading] = useState(false);
+  const [meFailed, setMeFailed] = useState(false); // /api/me could not be read: do not guess the person's role from that
   const [notice, setNotice] = useState(null);
   const [cartCount, setCartCount] = useState(0);
 
@@ -105,12 +106,13 @@ export default function App() {
       setRoleLoading(true);
       try {
         const data = await loadMe();
-        if (live) setRole(data?.user?.role || "user");
+        if (live) { setRole(data?.user?.role || "user"); setMeFailed(false); }
       } catch (e) {
+        if (live) setMeFailed(true);
         // /api/me unreachable: fall back to asking the admin endpoint directly
         try {
           await api("/api/admin/stats", { token: await token() });
-          if (live) setRole("admin");
+          if (live) { setRole("admin"); setMeFailed(false); }
         } catch (e2) {
           if (live) {
             const metadataRole = user?.publicMetadata?.role;
@@ -123,6 +125,13 @@ export default function App() {
     resolveRole();
     return () => { live = false; };
   }, [isLoaded, isSignedIn, token, user?.id, loadMe, tell]);
+
+  const retryMe = useCallback(async () => {
+    setRoleLoading(true);
+    try { const data = await loadMe(); setRole(data?.user?.role || "user"); setMeFailed(false); }
+    catch { tell("Still could not load your account. Try again in a moment.", "error"); }
+    finally { setRoleLoading(false); }
+  }, [loadMe, tell]);
 
   useEffect(() => { refreshCartCount(); }, [refreshCartCount]);
   useEffect(() => { window.addEventListener("pj-guest-cart", refreshCartCount); return () => window.removeEventListener("pj-guest-cart", refreshCartCount); }, [refreshCartCount]);
@@ -168,6 +177,13 @@ export default function App() {
   }, [roleLoading, workspaceKind, location.pathname, navigate]);
 
   if (!isLoaded || (isSignedIn && roleLoading)) return <Loading/>;
+
+  // A shop or delivery partner whose account could not be read must not be dropped into the customer store.
+  if (isSignedIn && meFailed && role !== "admin" && location.pathname.startsWith("/workspace")) {
+    return <ConfirmProvider><Notice notice={notice} clear={() => setNotice(null)}/><div className="mx-auto max-w-md px-4 py-16">
+      <ErrorState title="Could not open your workspace" detail="Your account details did not load. Check your connection and try again." onRetry={retryMe}/>
+    </div></ConfirmProvider>;
+  }
 
   const view = adminView({ role, pathname: location.pathname, search: location.search, seen: adminSeen() });
   return <ErrorBoundary><ConfirmProvider>

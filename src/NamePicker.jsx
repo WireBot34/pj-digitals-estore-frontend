@@ -61,7 +61,7 @@ function Combo({ kind, id, label, placeholder, inputValue, onInput, onPick, skip
       <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
       <input id={id} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-label={label} aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         aria-invalid={invalid ? "true" : undefined} aria-describedby={describedBy} autoComplete="off" className={cx("input w-full pl-9", invalid && "border-red-500")}
-        placeholder={placeholder} value={open ? q : inputValue} onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setQ(""); }} onChange={(e) => { setQ(e.target.value); setOpen(true); onInput?.(e.target.value); }} onKeyDown={onKey}/>
+        placeholder={placeholder} value={open ? q : inputValue} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => { setOpen(false); setQ(""); }} onChange={(e) => { setQ(e.target.value); setOpen(true); onInput?.(e.target.value); }} onKeyDown={onKey}/>
     </div>
     {open && <ul id={listId} role="listbox" aria-busy={busy} aria-label={label} className="absolute inset-x-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
       {rows.map((r, i) => <li key={r.name || "__none"} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); pick(r); }} onMouseEnter={() => setActive(i)}

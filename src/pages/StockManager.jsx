@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Edit3, Upload, History, Minus, Plus, ScanLine, Search, SlidersHorizontal, X } from "lucide-react";
 import { api, download, imageOf, money, sized } from "../api";
 import { useList } from "../useList";
-import { Empty, Loading, Pager, Pill, cx, DialogBehavior } from "../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, DialogBehavior } from "../ui";
 import { ScanModal, canScan } from "../scanner";
 import { ProductModal } from "./Admin";
 import { Modal } from "./admin/common";
@@ -164,7 +164,7 @@ function Inventory({ token, tell, tick, onChanged }) {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => { const t = setTimeout(() => { setQ(search.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [search]);
-  const { data, pagination, loading } = useList("/api/shop/inventory", { page, limit: 15, filter, sort, search: q, t: tick }, token, tell);
+  const { data, pagination, loading, failed, reload } = useList("/api/shop/inventory", { page, limit: 15, filter, sort, search: q, t: tick }, token, tell);
   const [editing, setEditing] = useState(null);
   const [history, setHistory] = useState(null);
   const [adjusting, setAdjusting] = useState(null);
@@ -189,7 +189,7 @@ function Inventory({ token, tell, tick, onChanged }) {
         <button type="button" onClick={exportCsv} className="btn-secondary"><Download size={16}/> Export</button>
         <button type="button" onClick={() => setImporting(true)} className="btn-secondary"><Upload size={16}/> Import CSV</button></div></div>
     <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">{chips.map(([k, label]) => <button key={k} type="button" onClick={() => { setFilter(k); setPage(1); }} className={cx("shrink-0 rounded-full border px-4 py-2 text-sm font-semibold", filter === k ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}</div>
-    {loading && !data.length ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={q || filter !== "all" ? "No products match. Try another filter or search." : "Add products on the Products tab, or scan a barcode above to add your first one."}/> :
+    {failed ? <ErrorState onRetry={reload}/> : loading && !data.length ? <Loading/> : !data.length ? <Empty title="Nothing here" detail={q || filter !== "all" ? "No products match. Try another filter or search." : "Add products on the Products tab, or scan a barcode above to add your first one."}/> :
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Product</th><th className="px-5 py-4">Store price</th><th className="px-5 py-4">Cost</th><th className="px-5 py-4">Stock</th><th className="px-5 py-4">Value at cost</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{data.map((p) => <tr key={p._id}>
@@ -245,10 +245,10 @@ function AdjustModal({ product, onSend, close }) {
 /* --------------------------------------------------------------- history */
 function HistoryModal({ product, token, tell, close }) {
   const [page, setPage] = useState(1);
-  const { data, pagination, loading } = useList("/api/shop/inventory/movements", { product: product._id, page, limit: 15 }, token, tell);
+  const { data, pagination, loading, failed, reload } = useList("/api/shop/inventory/movements", { product: product._id, page, limit: 15 }, token, tell);
   return <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-slate-950/50 p-4"><DialogBehavior onClose={close} label="Stock history"/><div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
     <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-extrabold">Stock history</h2><p className="mt-1 text-sm text-slate-500">{product.name}</p></div><button onClick={close} aria-label="Close"><X/></button></div>
-    <div className="mt-4">{loading ? <Loading/> : !data.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No changes recorded yet. From now on every sale, restock and adjustment shows up here.</p> :
+    <div className="mt-4">{failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No changes recorded yet. From now on every sale, restock and adjustment shows up here.</p> :
       <ul className="divide-y divide-slate-100">{data.map((m) => <li key={m._id} className="flex items-center justify-between gap-3 py-3 text-sm">
         <div className="min-w-0"><p className="font-semibold">{REASONS[m.reason] || m.reason}</p><p className="truncate text-xs text-slate-500">{when(m.createdAt)}{m.by?.name ? ` · ${m.by.name}` : ""}{m.note ? ` · ${m.note}` : ""}{m.costPrice != null ? ` · cost ${money(m.costPrice)}` : ""}</p></div>
         <span className={cx("shrink-0 font-extrabold", m.delta > 0 ? "text-emerald-700" : "text-red-600")}>{m.delta > 0 ? "+" : ""}{m.delta}</span></li>)}</ul>}</div>

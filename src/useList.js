@@ -34,5 +34,5 @@ export function useList(path, params, token, tell, options = {}) {
     const t = setInterval(() => { if (canPoll({ visible: document.visibilityState === "visible", online: navigator.onLine })) load(true); }, poll);
     return () => clearInterval(t);
   }, [poll, load]);
-  return { ...state, reload: () => load() };
+  return { ...state, failed: !!state.error && !state.data.length, reload: () => load() }; // failed: nothing to show and the last load errored
 }

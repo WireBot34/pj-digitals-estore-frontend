@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { api, download, money, qs } from "../../api";
 import { useList } from "../../useList";
-import { Empty, Loading, Pager, Pill, cx } from "../../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx } from "../../ui";
 import { Field, Modal, SectionHead, Seg, Stat, Table, day, statusTone, when } from "./common";
 
 const rupees = (n) => money(n);
@@ -76,7 +76,7 @@ export function SettleModal({ shopId, token, tell, close, done }) {
 function Settlements({ token, tell }) {
   const [status, setStatus] = useState("pending");
   const [page, setPage] = useState(1);
-  const { data, pagination, loading, reload } = useList("/api/admin/settlements", { status, page, limit: 15 }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/admin/settlements", { status, page, limit: 15 }, token, tell);
   const [paying, setPaying] = useState(null);
   const [detail, setDetail] = useState(null);
   const view = async (s) => { try { setDetail((await api(`/api/admin/settlements/${s._id}`, { token: await token() })).data); } catch (e) { tell(e.message, "error"); } };
@@ -84,7 +84,7 @@ function Settlements({ token, tell }) {
   const exp = async () => { try { await download("/api/admin/settlements/export.csv" + qs({ status }), await token(), "settlements.csv"); } catch (e) { tell(e.message, "error"); } };
   return <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><Seg options={[["", "All"], "pending", "paid", "void"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/><button onClick={exp} className="btn-secondary px-3 py-2 text-xs"><Download size={14}/> Export CSV</button></div>
-    {loading ? <Loading/> : data.length ? <Table min={900} head={["Shop", "Orders", "Sales", "Commission", "Adjust", "Net", "Status", "Actions"]}>{data.map((s) => <tr key={s._id}>
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <Table min={900} head={["Shop", "Orders", "Sales", "Commission", "Adjust", "Net", "Status", "Actions"]}>{data.map((s) => <tr key={s._id}>
       <td className="px-5 py-4"><button onClick={() => view(s)} className="text-left font-bold hover:text-indigo-600">{s.shop?.name || "Shop"}</button><p className="text-xs text-slate-500">{day(s.periodFrom)} – {day(s.periodTo)}</p></td><td className="px-5 py-4">{s.ordersCount}</td><td className="px-5 py-4">{rupees(s.grossSales)}</td><td className="px-5 py-4">{rupees(s.commission)}</td><td className="px-5 py-4">{s.adjustment ? rupees(s.adjustment) : "—"}</td><td className="px-5 py-4 font-extrabold">{rupees(s.netPayable)}</td>
       <td className="px-5 py-4"><Pill tone={statusTone(s.status)}>{s.status}</Pill>{s.status === "paid" && <p className="mt-1 text-xs text-slate-500">{day(s.paidAt)}{s.reference ? ` · ${s.reference}` : ""}</p>}</td>
       <td className="px-5 py-4"><div className="flex justify-end gap-2">{s.status === "pending" && <><button onClick={() => setPaying(s)} className="btn-primary px-3 py-2 text-xs">Mark paid</button><button onClick={() => voidIt(s)} className="btn-secondary px-3 py-2 text-xs text-red-600">Void</button></>}</div></td></tr>)}</Table> : <Empty title="No settlements" detail="Create one from the “Owed to shops” tab."/>}
@@ -112,12 +112,12 @@ function PayModal({ s, token, tell, close, done }) {
 /* ---------------------------------------------------------------- Requests */
 function Requests({ token, tell, refresh }) {
   const [status, setStatus] = useState("open");
-  const { data, loading, reload } = useList("/api/admin/payout-requests", { status, limit: 50 }, token, tell);
+  const { data, loading, reload, failed } = useList("/api/admin/payout-requests", { status, limit: 50 }, token, tell);
   const [settling, setSettling] = useState(null);
   const reject = async (r) => { const note = window.prompt("Reason for declining (the shop will see this):"); if (note === null) return; if (!note.trim()) { tell("A reason is required.", "error"); return; } try { await api(`/api/admin/payout-requests/${r._id}`, { token: await token(), method: "PUT", body: { status: "rejected", note } }); tell("Request declined."); await reload(); } catch (e) { tell(e.message, "error"); } };
   return <>
     <div className="mb-4"><Seg options={[["open", "Open"], ["fulfilled", "Fulfilled"], ["rejected", "Declined"]]} value={status} onChange={setStatus}/></div>
-    {loading ? <Loading/> : data.length ? <div className="space-y-3">{data.map((r) => <div key={r._id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <div className="space-y-3">{data.map((r) => <div key={r._id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
       <div><p className="font-extrabold">{r.shop?.name} <Pill tone={statusTone(r.status)}>{r.status}</Pill></p><p className="text-sm text-slate-500">{r.ordersCount} orders · sales {rupees(r.grossSales)} · about <b>{rupees(r.estimatedNet)}</b> net · requested {when(r.createdAt)}</p>{r.note && <p className="mt-1 text-sm text-slate-600">“{r.note}”</p>}{r.resolutionNote && <p className="mt-1 text-xs text-slate-500">{r.resolutionNote}</p>}</div>
       {r.status === "open" && <div className="flex gap-2"><button onClick={() => setSettling(r.shop?._id)} className="btn-primary px-4 py-2 text-xs">Review & settle</button><button onClick={() => reject(r)} className="btn-secondary px-4 py-2 text-xs text-red-600">Decline</button></div>}</div>)}</div> : <Empty title={`No ${status} requests`} detail="Shop owners can request a payout from their Payouts tab."/>}
     {settling && <SettleModal shopId={settling} token={token} tell={tell} close={() => setSettling(null)} done={() => { setSettling(null); refresh(); }}/>}
@@ -141,7 +141,7 @@ function DriverPayouts({ token, tell }) {
       <td className="px-5 py-4"><span className={cx("font-extrabold", d.net < 0 ? "text-red-600" : "text-emerald-600")}>{d.net >= 0 ? `Pay ${rupees(d.net)}` : `Collect ${rupees(-d.net)}`}</span></td><td className="px-5 py-4 text-slate-500">{day(d.oldest)}</td>
       <td className="px-5 py-4"><div className="flex justify-end"><button onClick={() => setSettling(d.driverId)} className="btn-secondary px-3 py-2 text-xs">Settle</button></div></td></tr>)}</Table> : <Empty title="All square" detail="Delivered jobs show up here until they are settled."/>}
     <div className="mb-3 mt-8 flex items-center justify-between"><h3 className="font-extrabold">Settlement history</h3><button onClick={exp} className="btn-secondary px-3 py-2 text-xs"><Download size={14}/> Export CSV</button></div>
-    {hist.loading ? <Loading/> : hist.data.length ? <Table head={["Date", "Driver", "Deliveries", "Fees", "COD", "Adjust", "Net", "Ref"]}>{hist.data.map((s) => <tr key={s._id}><td className="px-5 py-3">{when(s.createdAt)}</td><td className="px-5 py-3 font-bold">{s.driver?.fullName}</td><td className="px-5 py-3">{s.deliveriesCount}</td><td className="px-5 py-3">{rupees(s.earnings)}</td><td className="px-5 py-3">{rupees(s.codCollected)}</td><td className="px-5 py-3">{s.adjustment ? rupees(s.adjustment) : "—"}</td><td className="px-5 py-3 font-bold">{rupees(s.net)}</td><td className="px-5 py-3 text-slate-500">{s.reference || "—"}</td></tr>)}</Table> : <p className="text-sm text-slate-500">No settlements yet.</p>}
+    {hist.failed ? <ErrorState onRetry={hist.reload}/> : hist.loading ? <Loading/> : hist.data.length ? <Table head={["Date", "Driver", "Deliveries", "Fees", "COD", "Adjust", "Net", "Ref"]}>{hist.data.map((s) => <tr key={s._id}><td className="px-5 py-3">{when(s.createdAt)}</td><td className="px-5 py-3 font-bold">{s.driver?.fullName}</td><td className="px-5 py-3">{s.deliveriesCount}</td><td className="px-5 py-3">{rupees(s.earnings)}</td><td className="px-5 py-3">{rupees(s.codCollected)}</td><td className="px-5 py-3">{s.adjustment ? rupees(s.adjustment) : "—"}</td><td className="px-5 py-3 font-bold">{rupees(s.net)}</td><td className="px-5 py-3 text-slate-500">{s.reference || "—"}</td></tr>)}</Table> : <p className="text-sm text-slate-500">No settlements yet.</p>}
     {settling && <DriverSettleModal driverId={settling} token={token} tell={tell} close={() => setSettling(null)} done={() => { setSettling(null); load(); hist.reload(); }}/>}
   </>;
 }

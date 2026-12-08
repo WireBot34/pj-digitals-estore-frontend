@@ -5,7 +5,7 @@ import { SupportPanel } from "./SupportPanel";
 import { PayoutFields, Stat } from "./admin/common";
 import { useMeta } from "../meta";
 import { useList } from "../useList";
-import { Empty, InputSheet, Loading, Pager, Pill, cx, prettify } from "../ui";
+import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, cx, prettify } from "../ui";
 import { hasCoords, maskTail, maskUpi, otpError, reasonError } from "../input.core";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
 
@@ -170,10 +170,10 @@ function ActiveJobs({ token, tell, refreshMe, available, onMode }) {
 
 function History({ token, tell, completed }) {
   const [page, setPage] = useState(1);
-  const { data, pagination, loading } = useList("/api/delivery/history", { page, limit: 10 }, token, tell);
+  const { data, pagination, loading, failed, reload } = useList("/api/delivery/history", { page, limit: 10 }, token, tell);
   return <>
     <div className="mb-6"><h2 className="text-2xl font-extrabold">History</h2><p className="mt-1 text-sm text-slate-500">{completed ?? 0} deliveries completed in total.</p></div>
-    {loading ? <Loading/> : !data.length ? <Empty title="Nothing here yet" detail="Finished, rejected and failed jobs appear here."/> : <div className="space-y-4">{data.map((j) => <JobCard key={j._id} job={j}/>)}</div>}
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="Nothing here yet" detail="Finished, rejected and failed jobs appear here."/> : <div className="space-y-4">{data.map((j) => <JobCard key={j._id} job={j}/>)}</div>}
     <Pager pagination={pagination} onPage={setPage}/>
   </>;
 }

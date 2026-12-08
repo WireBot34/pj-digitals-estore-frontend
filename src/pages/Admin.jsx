@@ -5,8 +5,11 @@ import { api, imageOf, money, qs, setActAs, sized } from "../api";
 import { NameSelect } from "../NamePicker";
 import { useMeta, statusLabel } from "../meta";
 import { useBrand } from "../brand";
-import { Empty, Loading, Pager, Pill, cx, orderTone, payTone, prettify, DialogBehavior } from "../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, orderTone, payTone, prettify, DialogBehavior } from "../ui";
 import { useList } from "../useList";
+import { EntityPicker } from "../EntityPicker";
+
+const APPROVED_SHOPS = { status: "approved" };
 import { ScanModal, canScan } from "../scanner";
 import { DriversAdmin, ShopsAdmin, Users as UsersAdmin } from "./admin/people";
 import { Payouts } from "./admin/money";
@@ -121,7 +124,7 @@ function Products({ token, tell }) {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => { const t = setTimeout(() => { setQ(search.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [search]);
-  const { data, pagination, loading, reload } = useList("/api/products", { includeInactive: "true", limit: 15, page, search: q }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/products", { includeInactive: "true", limit: 15, page, search: q }, token, tell);
   const [editing, setEditing] = useState(null);
   const [modal, setModal] = useState(false);
 
@@ -132,7 +135,7 @@ function Products({ token, tell }) {
   const remove = async (id) => { if (!confirm("Delete this product? This cannot be undone.")) return; try { await api(`/api/products/${id}`, { token: await token(), method: "DELETE" }); tell("Product deleted."); await reload(); } catch (e) { tell(e.message, "error"); } };
 
   return <><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Product catalogue</h2><p className="mt-1 text-sm text-slate-500">Includes inactive products. Shop owners manage their own products from the shop app.</p></div><div className="flex gap-2"><div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16}/><input className="input pl-9" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)}/></div><button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={17}/> Add product</button></div></div>
-    {loading ? <Loading/> : <ProductTable products={data} onEdit={(p) => { setEditing(p); setModal(true); }} onDelete={remove}/>}
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : <ProductTable products={data} onEdit={(p) => { setEditing(p); setModal(true); }} onDelete={remove}/>}
     <Pager pagination={pagination} onPage={setPage}/>
     {modal && <ProductModal product={editing} token={token} close={() => { setModal(false); setEditing(null); }} save={save} tell={tell}/>}</>;
 }
@@ -152,14 +155,8 @@ export function ProductModal({ product, token, close, save, tell, owner = false,
   const [catalogImage, setCatalogImage] = useState(""); // picture borrowed from the shared catalogue
   const [existing, setExisting] = useState(product?.images || []);
   const [files, setFiles] = useState([]);
-  const [shops, setShops] = useState([]);
   const [saving, setSaving] = useState(false);
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-
-  useEffect(() => { // admins may assign a new product to a shop
-    if (owner) return;
-    (async () => { try { const r = await api("/api/admin/shops" + qs({ status: "approved", limit: 100 }), { token: await token() }); setShops(r.data || []); } catch { /* optional */ } })();
-  }, [owner, token]);
 
   // Look the barcode up in my shop and in the shared catalogue; fill empty fields from the catalogue.
   const lookup = async (raw) => {
@@ -232,7 +229,7 @@ export function ProductModal({ product, token, close, save, tell, owner = false,
       <div><label className="label" htmlFor="ad-7">Stock</label><input id="ad-7" className="input w-full" type="number" min="0" name="stock" required value={form.stock} onChange={change}/></div>
       <div><label className="label" htmlFor="p-category">Category</label><NameSelect kind="categories" id="p-category" className="input w-full" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))}/></div>
       <div><label className="label" htmlFor="ad-8">Sizes (comma separated)</label><input id="ad-8" className="input w-full" name="sizes" value={form.sizes} onChange={change} placeholder="S, M, L"/></div>
-      {!owner && <div><label className="label" htmlFor="ad-9">Shop (owner of this product)</label><select id="ad-9" className="input w-full" name="shop" value={form.shop} onChange={change}><option value="">Platform (no shop)</option>{shops.map((s) => <option key={s._id} value={s._id}>{s.name} · {s.location}</option>)}{product?.shop?._id && !shops.some((x) => x._id === product.shop._id) && <option value={product.shop._id}>{product.shop.name}</option>}</select></div>}
+      {!owner && <div><label className="label" htmlFor="ad-9">Shop (owner of this product)</label><EntityPicker id="ad-9" path="/api/admin/shops" fixed={APPROVED_SHOPS} token={token} value={form.shop} picked={product?.shop} onChange={(id) => setForm((f) => ({ ...f, shop: id }))} label={(x) => [x.name, x.location].filter(Boolean).join(" · ")} emptyLabel="Platform (no shop)" placeholder="Search shops by name" ariaLabel="Shop (owner of this product)"/></div>}
       <div className="sm:col-span-2"><label className="label">Product images (up to 5)</label>
         {existing.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{existing.map((img) => <div key={img} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-100"><img src={sized(img, "sm")} className="h-full w-full object-cover" alt=""/><button type="button" title="Remove" onClick={() => setExisting(existing.filter((x) => x !== img))} className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white"><X size={12}/></button></div>)}</div>}
         {catalogImage && !files.length && <div className="mt-2 flex items-center gap-3 rounded-xl bg-emerald-50 p-2 text-sm text-emerald-900"><img src={sized(catalogImage, "sm")} alt="" className="h-14 w-14 rounded-lg object-cover"/><span className="flex-1">Using the catalogue photo. Upload your own below if you prefer.</span><button type="button" onClick={() => setCatalogImage("")} className="font-bold underline">Remove</button></div>}
@@ -254,7 +251,7 @@ function Orders({ token, tell }) {
   const [q, setQ] = useState("");
   const [assigning, setAssigning] = useState(null);
   useEffect(() => { const t = setTimeout(() => { setQ(search.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [search]);
-  const { data, pagination, loading, reload } = useList("/api/orders/admin/all", { page, limit: 15, status, paymentStatus, search: q }, token, tell);
+  const { data, pagination, loading, reload, failed } = useList("/api/orders/admin/all", { page, limit: 15, status, paymentStatus, search: q }, token, tell);
 
   const update = async (order, next) => {
     // delivered and cancelled cannot be undone, so ask first (the dropdown shows the old value again if you say no)
@@ -274,7 +271,7 @@ function Orders({ token, tell }) {
     <div className="mb-4 flex flex-wrap gap-2"><div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16}/><input className="input pl-9" placeholder="Order number" value={search} onChange={(e) => setSearch(e.target.value)}/></div>
       <select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{meta.orderStatuses.map((s) => <option key={s} value={s}>{statusLabel(meta, s)}</option>)}</select>
       <select className="input" value={paymentStatus} onChange={(e) => { setPaymentStatus(e.target.value); setPage(1); }}><option value="">All payments</option>{["pending", "paid", "failed", "refunded"].map((s) => <option key={s}>{s}</option>)}</select></div>
-    {loading ? <Loading/> : <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Order</th><th className="px-5 py-4">Customer</th><th className="px-5 py-4">Shop</th><th className="px-5 py-4">Total</th><th className="px-5 py-4">Payment</th><th className="px-5 py-4">Status</th><th className="px-5 py-4">Delivery</th></tr></thead><tbody className="divide-y divide-slate-100">{data.map((o) => {
+    {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Order</th><th className="px-5 py-4">Customer</th><th className="px-5 py-4">Shop</th><th className="px-5 py-4">Total</th><th className="px-5 py-4">Payment</th><th className="px-5 py-4">Status</th><th className="px-5 py-4">Delivery</th></tr></thead><tbody className="divide-y divide-slate-100">{data.map((o) => {
       const next = NEXT_STATUS[o.orderStatus] || [];
       const ready = o.paymentMethod === "cod" || o.paymentStatus === "paid";
       const d = o.delivery;
