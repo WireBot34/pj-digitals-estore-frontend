@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useRef, useState } from "react";
 import { MapPin, Search } from "lucide-react";
 import { api } from "./api";
+import { exactName } from "./listpick.core";
 import { PHONE_COUNTRIES, joinPhone, parsePhone, splitPhone } from "./phone.core";
 
 const AddressMap = lazy(() => import("./AddressMap")); // Leaflet only loads when a map is opened
@@ -49,12 +50,21 @@ export function PinPicker({ form, setForm, locations = [], token }) {
   const pinned = hasPin(form);
   const pin = pinned ? { lat: Number(form.latitude), lng: Number(form.longitude) } : null;
 
-  const fieldsOf = (p) => ({ street: p.street, city: p.city, state: p.state, zipCode: p.zipCode, location: p.serviceArea && locations.includes(p.serviceArea) ? p.serviceArea : "" });
-  const apply = (p, overwrite) => setForm((f) => {
-    const next = { ...f };
-    for (const [k, v] of Object.entries(fieldsOf(p))) if (v && (overwrite || !f[k])) next[k] = v;
-    return next;
-  });
+  // The service area from the map service must be one of OUR locations. The page only holds the first 100, so a miss is checked on the server.
+  const areaOf = async (area) => {
+    const local = exactName(locations, area);
+    if (local || !area) return local;
+    try { const r = await api(`/api/locations?q=${encodeURIComponent(area)}&limit=5`); return exactName((r.data || []).map((x) => x.name ?? x), area); }
+    catch { return ""; }
+  };
+  const apply = async (p, overwrite) => {
+    const fields = { street: p.street, city: p.city, state: p.state, zipCode: p.zipCode, location: await areaOf(p.serviceArea) };
+    setForm((f) => {
+      const next = { ...f };
+      for (const [k, v] of Object.entries(fields)) if (v && (overwrite || !f[k])) next[k] = v;
+      return next;
+    });
+  };
 
   const lookup = async (lat, lng) => {
     const id = ++seq.current;

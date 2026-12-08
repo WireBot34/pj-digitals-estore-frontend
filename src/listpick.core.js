@@ -46,3 +46,10 @@ export const withValue = (names, value) => {
 
 /** Next highlighted row for arrow keys; wraps around. */
 export const moveActive = (current, count, delta) => (count <= 0 ? -1 : (((current < 0 ? (delta > 0 ? -1 : 0) : current) + delta) % count + count) % count);
+
+/** The location name in `names` that equals `area` (ignoring case and spacing), or "" when there is none. */
+export const exactName = (names, area) => {
+  const want = String(area || "").trim().toLowerCase();
+  if (!want) return "";
+  return (names || []).find((n) => String(n).trim().toLowerCase() === want) || "";
+};
