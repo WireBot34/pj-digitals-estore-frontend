@@ -8,7 +8,7 @@ import { EntityPicker } from "../EntityPicker";
 
 const NO_FILTER = {};
 import { Bars, Delta, SalesChart } from "../charts";
-import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify, DialogBehavior } from "../ui";
+import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, ReasonSheet, cx, orderTone, payTone, prettify, DialogBehavior, Img } from "../ui";
 import { adDatesError, maskTail, maskUpi, parseStock } from "../input.core";
 import { ProductModal } from "./Admin";
 import { Stock } from "./StockManager";
@@ -135,7 +135,7 @@ function Products({ token, tell }) {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Product</th><th className="px-5 py-4">Category</th><th className="px-5 py-4">Price</th><th className="px-5 py-4">Stock</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{data.map((p) => <tr key={p._id}>
-          <td className="px-5 py-4"><div className="flex items-center gap-3"><div className="h-11 w-11 overflow-hidden rounded-lg bg-slate-100">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt=""/>}</div><div className="min-w-0"><p className="font-bold">{p.name}</p>{p.barcode && <p className="text-xs text-slate-500">{p.barcode}</p>}</div></div></td>
+          <td className="px-5 py-4"><div className="flex items-center gap-3"><div className="h-11 w-11 overflow-hidden rounded-lg bg-slate-100">{imageOf(p.images) && <Img src={sized(imageOf(p.images), "sm")} className="h-full w-full object-cover" alt=""/>}</div><div className="min-w-0"><p className="font-bold">{p.name}</p>{p.barcode && <p className="text-xs text-slate-500">{p.barcode}</p>}</div></div></td>
           <td className="px-5 py-4 text-slate-600">{p.category}</td><td className="px-5 py-4 font-semibold">{money(p.price)}</td>
           <td className="px-5 py-4"><StockCell product={p} token={token} tell={tell} onChanged={reload}/></td>
           <td className="px-5 py-4"><Pill tone={p.isActive ? "green" : "gray"}>{p.isActive ? "Active" : "Hidden"}</Pill></td>
@@ -247,7 +247,7 @@ function Ads({ token, tell }) {
       <button onClick={() => { setEditing(null); setModal(true); }} className="btn-primary"><Plus size={16}/> New ad</button></div>
     {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : !data.length ? <Empty title="No advertisements" detail="Create an ad to promote your shop."/> :
       <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => <article key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        {ad.image && <img src={ad.image} className="h-40 w-full object-cover" alt=""/>}
+        {ad.image && <Img src={ad.image} className="h-40 w-full object-cover" alt=""/>}
         <div className="p-5"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold">{ad.title}</h3><Pill tone={adTone(ad.status)}>{ad.status}</Pill></div>
           {ad.description && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{ad.description}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">{(ad.placements?.length ? ad.placements : ["home"]).map((p) => <span key={p} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">{AD_PLACEMENT_LABELS[p] || p}</span>)}</div>
@@ -299,7 +299,7 @@ function AdModal({ ad, token, tell, close, done }) {
       <div><label className="label">Show in (none = everywhere)</label><NameMulti kind="locations" values={locs} onChange={setLocs}/></div>
       <div><label className="label">Where should it appear?</label><div className="mt-2"><PlacementPicker value={placements} onChange={setPlacements}/></div></div>
       <div><label className="label" htmlFor="so-5">Link to one of your products (optional)</label><EntityPicker id="so-5" path="/api/shop/products" fixed={NO_FILTER} token={token} value={product} onChange={setProduct} label={(p) => p.name} emptyLabel="Link to my shop" selectedText="Linked product" placeholder="Search your products" className="mt-1" ariaLabel="Link to one of your products"/></div>
-      <div><label className="label">Image</label>{ad?.image && !file && <img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
+      <div><label className="label">Image</label>{ad?.image && !file && <Img src={ad.image} className="mt-2 h-24 rounded-lg object-cover" alt=""/>}
         <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></div>
     </div>
     <div className="mt-6 flex flex-wrap justify-end gap-2"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={saving} onClick={() => submit(true)} className="btn-secondary">Save draft</button><button disabled={saving} onClick={() => submit(false)} className="btn-primary">{saving ? "Saving..." : "Submit for review"}</button></div>
@@ -401,7 +401,7 @@ function Profile({ token, tell, shop, refreshMe }) {
       <div className="sm:col-span-2"><label className="label">Hours note <span className="font-normal text-slate-500">(optional text shown on your shop page)</span></label><input className="input mt-1 w-full" value={f.openingHours} onChange={set("openingHours")} placeholder="Closed on Sundays"/></div>
       <HoursEditor value={sched} onChange={setSched}/>
       <div className="sm:col-span-2"><label className="label" htmlFor="so-11">About</label><textarea id="so-11" rows="3" className="input mt-1 w-full" value={f.description} onChange={set("description")}/></div>
-      <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
+      <div className="sm:col-span-2"><label className="label">Logo</label>{shop.logo && !logo && <Img src={shop.logo} className="mt-2 h-16 w-16 rounded-lg object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setLogo(e.target.files?.[0] || null)}/></div>
     </div>
     <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
   </form>;

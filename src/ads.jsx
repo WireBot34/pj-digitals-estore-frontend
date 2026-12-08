@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api, sized } from "./api";
-import { cx } from "./ui";
+import { cx, Img } from "./ui";
 import { impressionTracker, shouldRotate, stepIndex } from "./ads.core";
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -45,7 +45,7 @@ export function AdHero({ placement = "home" }) {
   return <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8" aria-roledescription="carousel" aria-label="Offers">
     <div className="relative overflow-hidden rounded-xl bg-slate-200" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <Link to={linkOf(ad)} onClick={() => click(ad)} className="block">
-        {ad.image ? <img src={ad.image} alt="" width="1200" height="320" fetchpriority="high" decoding="async" className="h-44 w-full object-cover sm:h-64 md:h-80"/> : <div className="h-44 sm:h-64 md:h-80"/>}
+        {ad.image ? <Img src={ad.image} alt="" width="1200" height="320" fetchpriority="high" decoding="async" className="h-44 w-full object-cover sm:h-64 md:h-80"/> : <div className="h-44 sm:h-64 md:h-80"/>}
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent sm:bg-gradient-to-r sm:from-black/60 sm:via-black/10"/>
         <div className="absolute inset-0 flex flex-col justify-end p-4 text-white sm:max-w-xl sm:p-8">
           <span className="w-fit rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">Ad{ad.shop?.name ? ` · ${ad.shop.name}` : ""}</span>
@@ -72,7 +72,7 @@ export function AdStrip({ placement, shop, title = "Offers from local shops", cl
   return <section className={cx("mb-8", className)}>
     <p className="text-sm font-semibold text-slate-700">{title}</p>
     <div className="no-scrollbar -mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">{ads.map((ad) => <AdCard key={ad._id} ad={ad} click={click} shown={shown} className="relative w-[78%] max-w-[300px] shrink-0 snap-start overflow-hidden rounded-xl border border-slate-200 bg-white sm:w-[280px]">
-      {ad.image && <img src={sized(ad.image, "md")} alt="" width="280" height="128" loading="lazy" className="h-28 w-full object-cover sm:h-32"/>}
+      {ad.image && <Img src={sized(ad.image, "md")} alt="" width="280" height="128" loading="lazy" className="h-28 w-full object-cover sm:h-32"/>}
       <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-800">Ad</span>
       <div className="p-3.5"><h3 className="line-clamp-1 text-sm font-semibold">{ad.title}</h3>{ad.description && <p className="mt-1 line-clamp-2 text-sm text-slate-600">{ad.description}</p>}{ad.shop && <p className="mt-2 text-xs font-medium text-brand-700">{ad.shop.name}{ad.shop.location ? `, ${ad.shop.location}` : ""}</p>}</div>
     </AdCard>)}</div>

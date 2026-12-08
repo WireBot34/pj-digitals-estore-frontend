@@ -10,7 +10,7 @@ import { AD_PLACEMENT_LABELS } from "../../ads";
 import { useList } from "../../useList";
 import { EntityPicker } from "../../EntityPicker";
 import { onlineFirst } from "../../entitypick.core";
-import { Empty, ErrorState, Loading, Pager, Pill, cx, prettify } from "../../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, prettify, Img } from "../../ui";
 import { Field, Modal, SectionHead, Seg, Stat, Table, day, statusTone, when } from "./common";
 
 /* ------------------------------------------------------------------- Ads */
@@ -30,7 +30,7 @@ export function AdsAdmin({ token, tell }) {
     <div className="mb-4"><Seg options={[["", "All"], "pending", "approved", "rejected", "draft"]} value={status} onChange={(s) => { setStatus(s); setPage(1); }}/></div>
     {failed ? <ErrorState onRetry={reload}/> : loading ? <Loading/> : data.length ? <div className="grid gap-4 md:grid-cols-2">{data.map((ad) => {
       const ctr = ad.impressions ? ((ad.clicks / ad.impressions) * 100).toFixed(1) : "0.0";
-      return <div key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{ad.image && <img src={ad.image} alt={ad.title} className="h-40 w-full object-cover"/>}
+      return <div key={ad._id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{ad.image && <Img src={ad.image} alt={ad.title} className="h-40 w-full object-cover"/>}
         <div className="p-5"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold">{ad.title}</h3><Pill tone={statusTone(ad.status)}>{ad.status}</Pill></div>
           {ad.liveState && (ad.liveState.live ? <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">● Live on the storefront</p> : <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"><p className="font-bold">Not showing to customers:</p><ul className="ml-4 list-disc">{ad.liveState.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>)}{ad.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{ad.description}</p>}
           <p className="mt-2 text-xs text-slate-500">{ad.shop?.name} · {ad.targetLocations?.length ? ad.targetLocations.join(", ") : "All locations"} · {day(ad.startsAt)}{ad.endsAt ? ` → ${day(ad.endsAt)}` : ""}</p>
@@ -95,7 +95,7 @@ function AdForm({ ad, token, tell, close, done }) {
     </div>
     <Field label="Where should it appear?"><PlacementPicker value={placements} onChange={setPlacements}/></Field>
     <Field label="Locations (none = everywhere)"><NameMulti kind="locations" values={locs} onChange={setLocs}/></Field>
-    <Field label="Image">{ad?.image && !file && <img src={ad.image} className="mb-2 h-24 rounded-lg object-cover" alt=""/>}<label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></Field>
+    <Field label="Image">{ad?.image && !file && <Img src={ad.image} className="mb-2 h-24 rounded-lg object-cover" alt=""/>}<label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-3 text-sm text-slate-500"><ImagePlus size={18}/>{file ? file.name : "Choose an image"}<input className="hidden" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label></Field>
     <div className="flex justify-end gap-3"><button type="button" onClick={close} className="btn-secondary">Cancel</button><button disabled={busy} className="btn-primary">{busy ? "Saving..." : ad ? "Save changes" : "Create ad"}</button></div></form></Modal>;
 }
 
@@ -230,7 +230,7 @@ function BrandingCard({ token }) {
         <div>{row("Name", b.name)}{row("Short name", b.shortName)}{row("Tagline", b.tagline)}{row("Domain", b.domain)}{row("Primary colour", b.colors?.primary)}{row("Operator", b.business?.operator)}</div>
         <div>{row("Phone", b.contact?.phone)}{row("Email", b.contact?.email)}{row("Address", b.contact?.address)}{row("Logo", b.images?.logo)}{row("Icon", b.images?.icon || b.images?.favicon)}{row("Share image", b.images?.shareImage)}</div>
       </dl>
-      {b.logoUrl && <div className="mt-4 flex flex-wrap items-center gap-6 text-sm text-slate-500"><span>Logo preview</span><img src={b.logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1 ring-1 ring-slate-200"/>{b.logoDarkUrl && <img src={b.logoDarkUrl} alt="" className="h-10 w-auto rounded bg-slate-900 p-1"/>}</div>}
+      {b.logoUrl && <div className="mt-4 flex flex-wrap items-center gap-6 text-sm text-slate-500"><span>Logo preview</span><Img src={b.logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1 ring-1 ring-slate-200"/>{b.logoDarkUrl && <Img src={b.logoDarkUrl} alt="" className="h-10 w-auto rounded bg-slate-900 p-1"/>}</div>}
       {d.files?.length > 0 && <p className="mt-4 text-xs text-slate-500">Images found in the folder: {d.files.join(", ")}</p>}
     </>}
   </section>;

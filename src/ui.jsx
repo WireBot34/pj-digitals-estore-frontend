@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { SignInButton } from "@clerk/clerk-react";
 import { useBrand } from "./brand";
 import { useDialog } from "./dialog";
-import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, Package, RefreshCw, ShieldCheck, Star, WifiOff, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, Package, RefreshCw, ShieldCheck, Star, WifiOff, X } from "lucide-react";
 
 export const cx = (...a) => a.filter(Boolean).join(" ");
 
@@ -273,4 +273,19 @@ export function DialogBehavior({ onClose, label }) {
     if (label) node.setAttribute("aria-label", label);
   }, [label]); // eslint-disable-line react-hooks/exhaustive-deps
   return <span ref={marker} hidden/>;
+}
+
+/* ------------------------------------------------------------------ images */
+/**
+ * <img> for pictures people uploaded (products, shops, ads). Differences from a plain <img>:
+ *  - lazy-loads and decodes off the main thread, unless the page marks it fetchpriority="high" (the first picture on screen)
+ *  - when the file is missing or fails to load, shows a quiet placeholder of the same size instead of a broken-image icon
+ * Everything else (src, alt, className, width, height, onClick...) passes straight through.
+ */
+export function Img({ src, alt = "", className, ...rest }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => { setBad(false); }, [src]);
+  if (!src || bad) return <span role={alt ? "img" : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={cx(className, "grid place-items-center bg-slate-100 text-slate-500")}><ImageOff size={20} strokeWidth={1.5}/></span>;
+  const eager = rest.fetchpriority === "high" || rest.fetchPriority === "high";
+  return <img src={src} alt={alt} className={className} loading={eager ? "eager" : "lazy"} decoding="async" {...rest} onError={(e) => { setBad(true); rest.onError?.(e); }}/>;
 }

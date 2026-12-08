@@ -5,7 +5,7 @@ import { SupportPanel } from "./SupportPanel";
 import { PayoutFields, Stat } from "./admin/common";
 import { useMeta } from "../meta";
 import { useList } from "../useList";
-import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, cx, prettify } from "../ui";
+import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, cx, prettify, Img } from "../ui";
 import { hasCoords, maskTail, maskUpi, otpError, reasonError } from "../input.core";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
 
@@ -203,7 +203,7 @@ function Profile({ token, tell, partner, refreshMe }) {
       <div><label className="label" htmlFor="dv-3">Vehicle</label><select id="dv-3" className="input mt-1 w-full capitalize" value={f.vehicleType} onChange={set("vehicleType")}>{vehicles.map((v) => <option key={v}>{v}</option>)}</select></div>
       <div><label className="label" htmlFor="dv-4">Vehicle number</label><input id="dv-4" className="input mt-1 w-full" value={f.vehicleNumber} onChange={set("vehicleNumber")}/></div>
       <div className="sm:col-span-2"><label className="label" htmlFor="dv-5">Licence number</label><input id="dv-5" className="input mt-1 w-full" value={f.licenseNumber} onChange={set("licenseNumber")}/></div>
-      <div className="sm:col-span-2"><label className="label">Photo</label>{partner.photo && !photo && <img src={partner.photo} className="mt-2 h-16 w-16 rounded-full object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setPhoto(e.target.files?.[0] || null)}/></div>
+      <div className="sm:col-span-2"><label className="label">Photo</label>{partner.photo && !photo && <Img src={partner.photo} className="mt-2 h-16 w-16 rounded-full object-cover" alt=""/>}<input type="file" accept="image/*" className="mt-2 block text-sm" onChange={(e) => setPhoto(e.target.files?.[0] || null)}/></div>
     </div>
     <button disabled={saving} className="btn-primary mt-6">{saving ? "Saving..." : "Save profile"}</button>
   </form>;

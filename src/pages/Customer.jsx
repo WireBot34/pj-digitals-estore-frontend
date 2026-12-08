@@ -17,7 +17,7 @@ import { payForCheckout, paymentErrorMessage } from "../razorpay";
 import { AdHero, AdStrip } from "../ads";
 import { guestCart, recentSearches, recentlyViewed } from "../lib/store";
 import { useInstall } from "../pwa";
-import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle } from "../ui";
+import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle, Img } from "../ui";
 import { LEGAL } from "./Legal";
 import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
 import { parsePhone } from "../phone.core";
@@ -76,7 +76,7 @@ export function Home() {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shops.map((s) => {
       const closed = s.isOpen === false;
       return <Link key={s._id} to={`/shop?shop=${s._id}`} className="group flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-brand-600">
-        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={24} strokeWidth={1.5}/></div>}</div>
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <Img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={24} strokeWidth={1.5}/></div>}</div>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold group-hover:text-brand-700">{s.name}</h3>
           {s.location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/>{s.location}</p>}
@@ -125,7 +125,7 @@ export function Home() {
         </div>
         {tiles.length === 3 && <div className="grid h-72 grid-cols-6 grid-rows-2 gap-2 sm:h-96 lg:col-span-6 lg:h-[30rem] lg:gap-3" data-testid="hero-tiles">
           {tiles.map((p, i) => <Link key={p._id} to={productPath(p)} style={{ animationDelay: `${i * 90}ms` }} className={cx("rise group relative overflow-hidden rounded-xl bg-slate-200", tileClass[i])}>
-            <img src={sized(imageOf(p.images), "md")} alt={p.name} decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
+            <Img src={sized(imageOf(p.images), "md")} alt={p.name} decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
             <span className="absolute bottom-2 left-2 right-2 flex max-w-full items-baseline gap-2 rounded-md bg-white/95 px-2.5 py-1.5 text-slate-900 shadow-sm sm:bottom-3 sm:left-3 sm:right-auto">
               <span className="price text-sm font-bold sm:text-base">{money(p.price)}</span>
               <span className="truncate text-xs text-slate-600">{p.shop?.name || p.name}</span>
@@ -168,7 +168,7 @@ export function ProductCard({ p }) {
   return <Link to={productPath(p)} className="group block">
     <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-slate-200/60">
       {img
-        ? <img src={sized(img, "md")} alt={p.name} loading="lazy" decoding="async" className={cx("h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]", out && "opacity-60")}/>
+        ? <Img src={sized(img, "md")} alt={p.name} loading="lazy" decoding="async" className={cx("h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]", out && "opacity-60")}/>
         : <div className="grid h-full place-items-center text-slate-500"><Package size={32} strokeWidth={1.25}/></div>}
       {off > 0 && !out && <span className="absolute left-2 top-2 rounded bg-ink px-1.5 py-0.5 text-[11px] font-semibold text-white">{off}% off</span>}
       {out && <span className="absolute left-2 top-2 rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">Sold out</span>}
@@ -325,7 +325,7 @@ export function Shop({ tell }) {
   return <Page>
     <AdStrip placement="catalogue" shop={shop}/>
     {shopInfo ? <header className="mb-6 flex flex-wrap items-start gap-4 sm:mb-8">
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <img src={sized(shopInfo.logo, "sm")} alt={`${shopInfo.name} logo`} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={26} strokeWidth={1.5}/></div>}</div>
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">{shopInfo.logo ? <Img src={sized(shopInfo.logo, "sm")} alt={`${shopInfo.name} logo`} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={26} strokeWidth={1.5}/></div>}</div>
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{shopInfo.name}</h1>
         <p className="mt-1 text-sm text-slate-500">{shopInfo.location}{shopInfo.addressLine ? `, ${shopInfo.addressLine}` : ""}</p>
@@ -489,8 +489,8 @@ function Reviews({ productId, token, signedIn, tell, onChanged, ratings }) {
       <div className="mt-1"><StarPicker value={rating} onChange={setRating}/></div>
       <textarea aria-label="Your review" className="input mt-3 w-full" rows="3" maxLength={1000} placeholder="Share your experience (optional)" value={comment} onChange={(e) => setComment(e.target.value)}/>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {kept.map((u) => <div key={u} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><img src={sized(u, "sm")} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => setKept((k) => k.filter((x) => x !== u))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
-        {files.map((f, i) => <div key={f.url} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><img src={f.url} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => dropNew(i)} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
+        {kept.map((u) => <div key={u} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><Img src={sized(u, "sm")} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => setKept((k) => k.filter((x) => x !== u))} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
+        {files.map((f, i) => <div key={f.url} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-200"><Img src={f.url} alt="" className="h-full w-full object-cover"/><button type="button" aria-label="Remove photo" onClick={() => dropNew(i)} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X size={12}/></button></div>)}
         {slots > 0 && <label className="grid h-16 w-16 cursor-pointer place-items-center rounded-lg border border-dashed border-slate-300 text-slate-500 hover:border-slate-500"><Camera size={20}/><span className="sr-only">Add photos</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="sr-only" onChange={pick}/></label>}
         <span className="text-xs text-slate-500">{slots > 0 ? `Add up to ${REVIEW_PHOTOS} photos` : "Photo limit reached"}</span>
       </div>
@@ -502,7 +502,7 @@ function Reviews({ productId, token, signedIn, tell, onChanged, ratings }) {
       {loading ? <p className="py-2 text-sm text-slate-500">Loading reviews...</p> : list.length ? list.map((r) => <div key={r._id} className="py-4">
         <div className="flex items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><Stars value={r.rating}/><span className="text-sm font-semibold">{r.isMine ? "You" : r.user?.name || "Customer"}</span>{r.verifiedPurchase && <span className="text-xs font-medium text-brand-700">Verified purchase</span>}</div><span className="shrink-0 text-xs text-slate-500">{new Date(r.createdAt).toLocaleDateString()}</span></div>
         {r.comment && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{r.comment}</p>}
-        {r.images?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{r.images.map((u, i) => <button key={u} type="button" onClick={() => setViewer({ images: r.images, index: i })} className="h-20 w-20 overflow-hidden rounded-lg bg-slate-200" aria-label={`Open photo ${i + 1} of ${r.images.length}`}><img src={sized(u, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/></button>)}</div>}
+        {r.images?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{r.images.map((u, i) => <button key={u} type="button" onClick={() => setViewer({ images: r.images, index: i })} className="h-20 w-20 overflow-hidden rounded-lg bg-slate-200" aria-label={`Open photo ${i + 1} of ${r.images.length}`}><Img src={sized(u, "sm")} alt="" loading="lazy" className="h-full w-full object-cover"/></button>)}</div>}
         <div className="mt-3 flex items-center gap-4 text-xs">
           {!r.isMine ? <button type="button" onClick={() => vote(r)} aria-pressed={!!r.iVoted} className={cx("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold", r.iVoted ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 text-slate-600 hover:border-slate-500")}><ThumbsUp size={14}/> Helpful{r.helpfulCount > 0 ? ` (${r.helpfulCount})` : ""}</button>
             : <>{r.helpfulCount > 0 && <span className="text-slate-500">{r.helpfulCount} found this helpful</span>}<button type="button" onClick={() => remove(r)} className="font-semibold text-slate-500 hover:text-red-700">Delete</button></>}
@@ -528,7 +528,7 @@ function Lightbox({ images, index, setIndex, close, alt }) {
   return <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90" role="dialog" aria-modal="true" aria-label="Product photos" onClick={close}
     onTouchStart={(e) => { touch.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (touch.current == null || images.length < 2) return; const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); touch.current = null; }}>
     <button onClick={close} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white"><X size={22}/></button>
-    <img src={images[index]} alt={alt} className="max-h-[88dvh] max-w-full object-contain" onClick={(e) => e.stopPropagation()}/>
+    <Img src={images[index]} alt={alt} className="max-h-[88dvh] max-w-full object-contain" onClick={(e) => e.stopPropagation()}/>
     {images.length > 1 && <>
       <button onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous photo" className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white sm:grid"><ChevronLeft size={22}/></button>
       <button onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next photo" className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white sm:grid"><ChevronRight size={22}/></button>
@@ -632,11 +632,11 @@ export function ProductDetail({ token, signedIn, refreshCartCount, tell }) {
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => { if (swipe.current == null || imgs.length < 2) return; const dx = e.changedTouches[0].clientX - swipe.current; if (Math.abs(dx) > 50) stepShot(dx < 0 ? 1 : -1); swipe.current = null; }}>
           {imgs[shot]
-            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><img src={imgs[shot]} fetchpriority="high" decoding="async" className="h-full w-full object-cover" alt={p.name}/></button>
+            ? <button onClick={() => setZoom(true)} aria-label="Enlarge photo" className="block h-full w-full cursor-zoom-in"><Img src={imgs[shot]} fetchpriority="high" decoding="async" className="h-full w-full object-cover" alt={p.name}/></button>
             : <div className="grid h-full place-items-center text-slate-500"><Package size={48} strokeWidth={1.25}/></div>}
           {imgs.length > 1 && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">{shot + 1} / {imgs.length}</span>}
         </div>
-        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><img src={sized(src, "sm")} alt={`${p.name}, photo ${i + 1}`} className="h-full w-full object-cover"/></button>)}</div>}
+        {imgs.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{imgs.map((src, i) => <button key={src} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} className={cx("h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-ink" : "border-transparent opacity-70 hover:opacity-100")}><Img src={sized(src, "sm")} alt={`${p.name}, photo ${i + 1}`} className="h-full w-full object-cover"/></button>)}</div>}
       </div>
 
       <div>
@@ -717,7 +717,7 @@ function GuestCartView() {
       <FreeDeliveryBar subtotal={total}/>
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {items.map((it) => <li key={`${it.id}-${it.size}`} className="flex gap-3 py-4 sm:gap-4">
-          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <img loading="lazy" decoding="async" src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
+          <Link to={`/product/${it.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{it.image && <Img loading="lazy" decoding="async" src={sized(it.image, "sm")} className="h-full w-full object-cover" alt={it.name || ""}/>}</Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{it.name}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p></div><p className="price shrink-0 text-sm font-semibold sm:text-base">{money(it.price * it.quantity)}</p></div>
             <div className="mt-auto flex items-center justify-between pt-3">
@@ -743,7 +743,7 @@ function CartLine({ it, update, remove, busy }) {
   const stock = Number(p.stock);
   const gone = p.isActive === false || stock === 0;
   return <li className="flex gap-3 py-4 sm:gap-4">
-                      <Link to={p._id ? `/product/${p._id}` : "#"} aria-label={p.name || "Product"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <img src={sized(imageOf(p.images), "sm")} width="96" height="96" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" alt=""/>}</Link>
+                      <Link to={p._id ? `/product/${p._id}` : "#"} aria-label={p.name || "Product"} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-200/60 sm:h-24 sm:w-24">{imageOf(p.images) && <Img src={sized(imageOf(p.images), "sm")} width="96" height="96" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" alt=""/>}</Link>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0"><h3 className="line-clamp-2 text-sm font-medium sm:text-base">{p.name || "Product"}</h3><p className="mt-0.5 text-xs text-slate-500">{it.size ? `Size ${it.size} · ` : ""}{money(it.price)} each</p>
@@ -1273,7 +1273,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
         <RefundLine refund={o.refund}/>
         {o.orderStatus === "cancelled" && (o.cancelledBy || o.cancelReason) && <p className="mt-2 text-xs text-slate-600">Cancelled by {o.cancelledBy === "customer" ? "you" : o.cancelledBy === "shop" ? (shopName(o) || "the shop") : "our team"}{cancelLabel(meta, o) ? <>: <b>{cancelLabel(meta, o)}</b></> : ""}{o.cancelNote ? ` (${o.cancelNote})` : ""}.</p>}
         <ul className="mt-4 space-y-3 border-t border-slate-100 pt-4">{(o.items || []).map((it, i) => <li key={i} className="flex items-center gap-3 text-sm">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt={it.name || it.product?.name || ""}/>}</div>
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-slate-200/60">{(it.image || imageOf(it.product?.images)) && <Img src={sized(it.image || imageOf(it.product?.images), "sm")} loading="lazy" className="h-full w-full object-cover" alt={it.name || it.product?.name || ""}/>}</div>
           <span className="min-w-0 flex-1 text-slate-700">{it.name || it.product?.name}{it.size ? ` (${it.size})` : ""} <span className="text-slate-500">× {it.quantity}</span></span>
           <span className="price shrink-0 font-medium">{money(it.price * it.quantity)}</span>
         </li>)}</ul>
@@ -1345,7 +1345,7 @@ export function Account({ token, signedIn, user, role, tell }) {
 
   return <Page narrow>
     <div className="flex items-center gap-4">
-      <img src={user?.imageUrl} className="h-14 w-14 rounded-full bg-slate-200" alt=""/>
+      <Img src={user?.imageUrl} className="h-14 w-14 rounded-full bg-slate-200" alt=""/>
       <div className="min-w-0 flex-1"><h1 className="truncate font-display text-xl font-bold">{user?.fullName || "Customer"}</h1><p className="truncate text-sm text-slate-500">{user?.primaryEmailAddress?.emailAddress}</p></div>
       <button onClick={() => openUserProfile()} className="btn-secondary shrink-0 px-3 py-2 text-xs"><UserRound size={14}/> Edit profile</button>
     </div>
@@ -1433,7 +1433,7 @@ export function Shops({ tell }) {
       {loading ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24"/>)}</div>
         : failed ? <ErrorState title="Could not load shops" onRetry={() => setRetry((n) => n + 1)}/>
           : shops.length ? <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{shops.map((s) => <Link key={s._id} to={`/shop?shop=${s._id}`} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={24} strokeWidth={1.5}/></div>}</div>
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">{s.logo ? <Img src={sized(s.logo, "sm")} alt={`${s.name} logo`} loading="lazy" className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-slate-500"><Store size={24} strokeWidth={1.5}/></div>}</div>
             <div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate font-semibold">{s.name}</h3><span className={cx("h-2 w-2 shrink-0 rounded-full", s.isOpen === false ? "bg-red-500" : "bg-emerald-500")} title={s.hours?.text || (s.isOpen === false ? "Closed now" : "Open")}/></div><p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} className="shrink-0"/><span className="truncate">{s.location}{s.addressLine ? `, ${s.addressLine}` : ""}</span></p>{s.openingHours && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Clock size={12} className="shrink-0"/><span className="truncate">{s.openingHours}</span></p>}{s.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{s.description}</p>}{s.isOpen === false && <p className="mt-1.5 text-xs font-semibold text-red-700">Closed now</p>}</div>
           </Link>)}</div> : <Empty title="No shops found" detail="Try another area or search."/>}
     </div>

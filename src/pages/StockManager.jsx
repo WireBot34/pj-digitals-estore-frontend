@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Edit3, Upload, History, Minus, Plus, ScanLine, Search, SlidersHorizontal, X } from "lucide-react";
 import { api, download, imageOf, money, sized } from "../api";
 import { useList } from "../useList";
-import { Empty, ErrorState, Loading, Pager, Pill, cx, DialogBehavior } from "../ui";
+import { Empty, ErrorState, Loading, Pager, Pill, cx, DialogBehavior, Img } from "../ui";
 import { ScanModal, canScan } from "../scanner";
 import { ProductModal } from "./Admin";
 import { Modal } from "./admin/common";
@@ -14,7 +14,7 @@ const REASONS = {
 };
 const when = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const looksLikeCode = (s) => /^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(s);
-const thumb = (p) => { const src = sized(imageOf(p.images), "sm"); return <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100">{src && <img src={src} className="h-full w-full object-cover" alt=""/>}</div>; };
+const thumb = (p) => { const src = sized(imageOf(p.images), "sm"); return <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100">{src && <Img src={src} className="h-full w-full object-cover" alt=""/>}</div>; };
 
 export function Stock({ token, tell }) {
   const [tick, setTick] = useState(0); // bump to refresh the totals and the list
