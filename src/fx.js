@@ -34,6 +34,9 @@ function draw(ctx, p) {
  * It stops by itself when the tab is hidden, and never runs for people who asked for less motion.
  * options: { kind, intensity (0..1) }
  */
+/** True when this device asks for less motion or less data: the effect would not run, so the on/off switch is not shown either. */
+export const fxHeldBack = () => reduced() || saveData();
+
 export function startFx(canvas, { kind, intensity = 1, colors = null }) {
   if (!canvas || !PRESETS[kind]) return { stop() {} };
   const ctx = canvas.getContext("2d");

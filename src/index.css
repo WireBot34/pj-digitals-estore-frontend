@@ -76,7 +76,7 @@ table{border-collapse:collapse}
   .fixed.inset-0.grid.place-items-center>div{margin:0;max-width:none;border-bottom-left-radius:0;border-bottom-right-radius:0;max-height:92dvh;overflow-y:auto;padding-bottom:calc(1.5rem + var(--safe-bottom))}
 }
 
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}} /* one iteration: a looping 0.01 ms animation would strobe instead of stopping */
 input[type="radio"],input[type="checkbox"]{accent-color:rgb(var(--brand-600))}
 
 /* ---------- Tables become stacked cards on phones (labels come from src/tables.js) ---------- */

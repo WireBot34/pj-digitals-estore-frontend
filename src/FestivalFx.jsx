@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { colorsFor, fxFor } from "./fx.core";
-import { startFx } from "./fx";
+import { fxHeldBack, startFx } from "./fx";
 
 const KEY = "pj_fx";
 const read = () => { try { return localStorage.getItem(KEY) === "off"; } catch { return false; } };
@@ -15,12 +15,13 @@ export function FestivalFx({ season, override, intensity = 0.8 }) {
   const colorKey = colors ? colors.join(",") : "";
   const canvas = useRef(null);
   const [off, setOff] = useState(read);
+  const held = fxHeldBack();
   useEffect(() => {
     if (!kind || off) return undefined;
     const run = startFx(canvas.current, { kind, intensity, colors });
     return () => run.stop();
   }, [kind, off, intensity, colorKey]);
-  if (!kind) return null;
+  if (!kind || held) return null; // reduced motion / data saver: nothing runs, so no canvas and no misleading "on" switch
   const toggle = () => { const n = !off; setOff(n); try { localStorage.setItem(KEY, n ? "off" : "on"); } catch { /* private mode: it just will not be remembered */ } };
   return <>
     {!off && <canvas ref={canvas} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[30]"/>}
