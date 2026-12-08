@@ -78,3 +78,34 @@ self.addEventListener("fetch", (event) => {
     })());
   }
 });
+
+// ---------------------------------------------------------------- device alerts (Web Push)
+// The server sends { title, body, url, tag }. A tag groups repeats (the same order) into one pop-up.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }
+  const url = typeof d.url === "string" && d.url.startsWith("/") && !d.url.startsWith("//") ? d.url : "/notifications";
+  event.waitUntil(self.registration.showNotification(d.title || "New notification", {
+    body: d.body || "",
+    tag: d.tag || undefined,
+    renotify: Boolean(d.tag),
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    data: { url },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = wins.find((c) => new URL(c.url).origin === self.location.origin);
+    if (open) {
+      await open.focus();
+      if ("navigate" in open) { try { await open.navigate(url); } catch { /* the page stays where it is */ } }
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});

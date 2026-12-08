@@ -5,6 +5,7 @@ import { SupportPanel } from "./SupportPanel";
 import { PayoutFields, Stat } from "./admin/common";
 import { useMeta } from "../meta";
 import { useList } from "../useList";
+import { DeviceAlerts } from "../PushSettings";
 import { Empty, ErrorState, InputSheet, Loading, Pager, Pill, cx, prettify, Img } from "../ui";
 import { hasCoords, maskTail, maskUpi, otpError, reasonError } from "../input.core";
 import { BlockedCard, WorkspaceFrame } from "./WorkspaceFrame";
@@ -91,12 +92,12 @@ export function DeliveryWorkspace({ token, me, refreshMe, tell, exit }) {
   const actions = <>{!exit && <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)}/> Share location{share && mode === "none" ? " (paused: no deliveries)" : ""}</label>}
     <button onClick={toggleAvailability} className={cx("rounded-full px-3 py-2 text-xs font-bold", available ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{available ? "Online" : "Offline"}</button></>;
 
-  return <WorkspaceFrame exit={exit} title={partner.fullName} subtitle={exit ? "Delivery partner · managing as admin" : "Delivery partner"} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
+  return <WorkspaceFrame exit={exit} tell={tell} role="delivery_partner" title={partner.fullName} subtitle={exit ? "Delivery partner · managing as admin" : "Delivery partner"} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
     {tab === "active" && mode === "transit" && !share && !exit && <p className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Turn on location sharing so the customer can follow your delivery on the map.<button onClick={() => setShare(true)} className="btn-primary px-3 py-2 text-xs">Share location</button></p>}
     {tab === "active" && <ActiveJobs token={token} tell={tell} refreshMe={refreshMe} available={available} onMode={setMode}/>}
     {tab === "history" && <History token={token} tell={tell} completed={partner.completedDeliveries}/>}
     {tab === "earnings" && <Earnings token={token} tell={tell}/>}
-    {tab === "profile" && <Profile token={token} tell={tell} partner={partner} refreshMe={refreshMe}/>}
+    {tab === "profile" && <><Profile token={token} tell={tell} partner={partner} refreshMe={refreshMe}/>{!exit && <DeviceAlerts token={token} tell={tell} role="delivery_partner" className="mt-6"/>}</>}
     {tab === "help" && <SupportPanel token={token} tell={tell}/>}
   </WorkspaceFrame>;
 }

@@ -5,6 +5,7 @@ import { api, download, imageOf, money, sized } from "../api";
 import { cancelLabel, useMeta, statusLabel } from "../meta";
 import { useList } from "../useList";
 import { EntityPicker } from "../EntityPicker";
+import { DeviceAlerts } from "../PushSettings";
 
 const NO_FILTER = {};
 import { Bars, Delta, SalesChart } from "../charts";
@@ -45,7 +46,7 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
   const live = shop.hours?.text || (manualOpen ? "Open" : "Closed right now");
   const actions = <div className="flex flex-col items-end gap-1"><button disabled={busy} aria-busy={busy} onClick={toggleOpen} className={cx("rounded-full px-3 py-2 text-xs font-bold", manualOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{manualOpen ? "Close shop now" : "Reopen shop"}</button><span className={cx("max-w-[14rem] text-right text-[11px]", shop.isOpen === false ? "text-red-700" : "text-slate-500")}>{live}</span></div>;
 
-  return <WorkspaceFrame exit={exit} title={shop.name} subtitle={exit ? `${shop.location} · managing as admin` : shop.location} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
+  return <WorkspaceFrame exit={exit} tell={tell} role="shop_owner" title={shop.name} subtitle={exit ? `${shop.location} · managing as admin` : shop.location} tabs={TABS} tab={tab} setTab={setTab} actions={actions} token={token}>
     {closing && <InputSheet danger title="Close the shop now?" message="Customers cannot order until you reopen it." label="Reason shown to customers (optional)" maxLength={80} confirmLabel="Close shop" cancelLabel="Keep open" onClose={() => setClosing(false)} onConfirm={(r) => setOpenState(r || "")}/>}
     {tab === "overview" && <Overview token={token} tell={tell} setTab={setTab}/>}
     {tab === "products" && <Products token={token} tell={tell}/>}
@@ -53,7 +54,7 @@ export function ShopOwnerWorkspace({ token, me, refreshMe, tell, exit }) {
     {tab === "orders" && <ShopOrders token={token} tell={tell}/>}
     {tab === "ads" && <Ads token={token} tell={tell}/>}
     {tab === "settlements" && <Payouts token={token} tell={tell}/>}
-    {tab === "profile" && <Profile token={token} tell={tell} shop={shop} refreshMe={refreshMe}/>}
+    {tab === "profile" && <><Profile token={token} tell={tell} shop={shop} refreshMe={refreshMe}/>{!exit && <DeviceAlerts token={token} tell={tell} role="shop_owner" className="mt-6"/>}</>}
     {tab === "help" && <SupportPanel token={token} tell={tell}/>}
   </WorkspaceFrame>;
 }

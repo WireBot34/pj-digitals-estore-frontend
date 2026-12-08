@@ -1,3 +1,4 @@
+import { syncPush } from "./push";
 import { AnalyticsTracker, ConsentBanner, PrivacyChoicesLink } from "./ConsentBanner";
 import React, { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
@@ -132,6 +133,9 @@ export default function App() {
     catch { tell("Still could not load your account. Try again in a moment.", "error"); }
     finally { setRoleLoading(false); }
   }, [loadMe, tell]);
+
+  // device alerts: follow the signed-in account, renew a dropped subscription, stop for a signed-out browser
+  useEffect(() => { if (isLoaded) syncPush({ signedIn: !!isSignedIn, token }); }, [isLoaded, isSignedIn, user?.id, token]);
 
   useEffect(() => { refreshCartCount(); }, [refreshCartCount]);
   useEffect(() => { window.addEventListener("pj-guest-cart", refreshCartCount); return () => window.removeEventListener("pj-guest-cart", refreshCartCount); }, [refreshCartCount]);
@@ -305,9 +309,9 @@ function StoreShell({ user, signedIn, role, me, refreshMe, token, cartCount, ref
           <Route path="/product/:id" element={<ProductDetail token={token} signedIn={signedIn} refreshCartCount={refreshCartCount} tell={tell}/>}/>
           <Route path="/cart" element={<Cart token={token} signedIn={signedIn} refreshCartCount={refreshCartCount} tell={tell}/>}/>
           <Route path="/checkout" element={<Checkout token={token} signedIn={signedIn} user={user} refreshCartCount={refreshCartCount} tell={tell}/>}/>
-          <Route path="/order-success" element={<OrderSuccess/>}/>
+          <Route path="/order-success" element={<OrderSuccess token={token} tell={tell}/>}/>
           <Route path="/orders" element={<Orders token={token} signedIn={signedIn} refreshCartCount={refreshCartCount} tell={tell}/>}/>
-          <Route path="/notifications" element={<NotificationsPage token={token} signedIn={signedIn} tell={tell}/>}/>
+          <Route path="/notifications" element={<NotificationsPage token={token} signedIn={signedIn} tell={tell} role={role}/>}/>
           <Route path="/account" element={<Account token={token} signedIn={signedIn} user={user} role={role} tell={tell}/>}/>
           <Route path="/support" element={<Page narrow>{signedIn ? <SupportPanel token={token} tell={tell}/> : <AuthPrompt/>}</Page>}/>
           <Route path="/partner" element={<Partner token={token} signedIn={signedIn} me={me} refreshMe={refreshMe} tell={tell}/>}/>

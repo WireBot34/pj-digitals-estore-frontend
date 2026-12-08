@@ -20,6 +20,7 @@ import { useInstall } from "../pwa";
 import { AuthPrompt, Empty, ErrorState, Page, PageTitle, Pager, Pill, ProductGridSkeleton, ReasonSheet, Skeleton, Stars, Steps, cx, orderTone, payTone, prettify, useConfirm, usePageTitle, Img } from "../ui";
 import { LEGAL } from "./Legal";
 import { FixPhone, PhoneField, PinPicker } from "../AddressPicker";
+import { DeviceAlerts, PushPrompt } from "../PushSettings";
 import { parsePhone } from "../phone.core";
 import { TrackingPanel } from "../TrackingPanel";
 import { InvoiceDocument, InvoiceModal } from "../Invoice";
@@ -1128,7 +1129,7 @@ function Slip({ orders }) {
   </div>;
 }
 
-export function OrderSuccess() {
+export function OrderSuccess({ token, tell }) {
   usePageTitle("Order placed");
   const { state } = useLocation();
   const meta = useMeta();
@@ -1148,6 +1149,7 @@ export function OrderSuccess() {
         <p className="price mt-0.5 text-2xl font-bold">{money(total)}</p>
         {cod && <p className="mt-1 text-xs text-slate-600">Includes the delivery fee. Please keep this amount ready.</p>}
       </div>
+      <div className="mt-5 text-left"><PushPrompt token={token} tell={tell}/></div>
     </div>
 
     <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
@@ -1257,6 +1259,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
   const shown = orders.filter((o) => inTab(o, tab));
   return <Page narrow>
     <PageTitle>Orders</PageTitle>
+    <PushPrompt token={token} tell={tell} className="mb-5"/>
     <RepeatOrders token={token} tell={tell} refreshCartCount={refreshCartCount} goCart={() => navigate("/cart")} reloadKey={repeatKey}/>
     {!loading && !failed && orders.length > 0 && <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Filter orders">
       {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>{label} <span className={tab === k ? "text-white/70" : "text-slate-500"}>{orders.filter((o) => inTab(o, k)).length}</span></button>)}
@@ -1355,6 +1358,8 @@ export function Account({ token, signedIn, user, role, tell }) {
       {canInstall && <li><button onClick={install} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50"><Download size={19} className="text-slate-500" strokeWidth={1.75}/><span className="flex-1 text-sm font-medium">Install the app</span><ChevronRight size={16} className="text-slate-500"/></button></li>}
     </ul>
 
+    <DeviceAlerts token={token} tell={tell} role={role} className="mt-6"/>
+
     <section className="mt-10">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Delivery addresses</h2>{!editing && <button onClick={startNew} className="btn-primary px-4 py-2"><Plus size={16}/> Add</button>}</div>
       {!editing && addrState === "loading" && <div className="mt-4 space-y-3" aria-busy="true"><Skeleton className="h-24"/><Skeleton className="h-24"/></div>}
@@ -1441,7 +1446,7 @@ export function Shops({ tell }) {
 }
 
 /* --------------------------------------------------------- Notifications */
-export function NotificationsPage({ token, signedIn, tell }) {
+export function NotificationsPage({ token, signedIn, tell, role }) {
   usePageTitle("Notifications");
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
@@ -1457,6 +1462,7 @@ export function NotificationsPage({ token, signedIn, tell }) {
   const readAll = async () => { try { await api("/api/notifications/read-all", { token: await token(), method: "PUT" }); load(); } catch (e) { tell(e.message, "error"); } };
   if (!signedIn) return <Page narrow><AuthPrompt/></Page>;
   return <Page narrow>
+    <DeviceAlerts token={token} tell={tell} role={role} className="mb-5"/>
     <PageTitle right={unread > 0 && <button onClick={readAll} className="btn-secondary px-3 py-2 text-xs">Mark all read</button>}>Notifications</PageTitle>
     {loading ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16"/>)}</div> : failed ? <ErrorState title="Could not load notifications" onRetry={() => { setLoading(true); load(); }}/> : items.length
       ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{items.map((n) => <li key={n._id}><button onClick={() => open(n)} className={cx("block w-full px-4 py-3.5 text-left hover:bg-slate-50", !n.isRead && "bg-brand-50/60")}><p className="text-sm font-semibold">{n.title}</p>{n.body && <p className="mt-0.5 text-sm text-slate-600">{n.body}</p>}<p className="mt-1 text-xs text-slate-500">{new Date(n.createdAt).toLocaleString()}</p></button></li>)}</ul>
