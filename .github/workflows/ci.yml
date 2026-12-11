@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests
+        run: pnpm test
+      - name: Build (the same build the server does every minute)
+        run: pnpm build
+        env:
+          VITE_API_URL: https://api.example.test
+          VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2kuZXhhbXBsZS50ZXN0JA   # a placeholder: the build only needs it to be present
+      - name: Bundle size report
+        run: node scripts/bundleSize.mjs dist

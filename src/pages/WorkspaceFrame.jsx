@@ -5,9 +5,10 @@ import { UserButton } from "@clerk/clerk-react";
 import { NotificationBell } from "./Customer";
 import { Pill, cx } from "../ui";
 import { useBrand } from "../brand";
+import { PushPrompt } from "../PushSettings";
 
 /** Shared page chrome for the shop-owner and delivery-partner workspaces. */
-export function WorkspaceFrame({ title, subtitle, tabs, tab, setTab, actions, token, children, exit }) {
+export function WorkspaceFrame({ title, subtitle, tabs, tab, setTab, actions, token, children, exit, tell, role }) {
   const brand = useBrand();
   return <div className="min-h-screen bg-paper">
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-paper">
@@ -22,7 +23,7 @@ export function WorkspaceFrame({ title, subtitle, tabs, tab, setTab, actions, to
       </div>
       <nav aria-label="Sections" className="no-scrollbar mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 sm:px-5">{tabs.map(([key, label]) => <button key={key} onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined} className={cx("shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold sm:px-4", tab === key ? "border-brand-600 text-slate-950" : "border-transparent text-slate-500 hover:text-slate-800")}>{label}</button>)}</nav>
     </header>
-    <main className="mx-auto max-w-6xl p-4 pb-[calc(2rem+var(--safe-bottom))] sm:p-6 md:p-8">{children}</main>
+    <main className="mx-auto max-w-6xl p-4 pb-[calc(2rem+var(--safe-bottom))] sm:p-6 md:p-8">{!exit && tell && <PushPrompt token={token} tell={tell} role={role} className="mb-5"/>}{children}</main>
   </div>;
 }
 
