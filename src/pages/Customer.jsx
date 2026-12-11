@@ -98,14 +98,14 @@ export function Home() {
   return <main>
     {browse && <NameBrowser kind={browse} title={browse === "categories" ? "All categories" : "Areas we deliver to"} hrefFor={(n) => (browse === "categories" ? `/shop?category=${encodeURIComponent(n)}` : `/shops?location=${encodeURIComponent(n)}`)} close={() => setBrowse(null)}/>}
     <section className="border-b border-slate-200">
-      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-10 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-12 lg:gap-12">
-        <div className={tiles.length === 3 ? "lg:col-span-6" : "lg:col-span-12"}>
+      <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 pb-10 pt-8 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-12 lg:gap-12">
+        <div className={cx("min-w-0", tiles.length === 3 ? "lg:col-span-6" : "lg:col-span-12")}>
           <h1 className="max-w-xl font-display text-[2.4rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">Buy from the shops in your town.</h1>
           <p className="mt-4 max-w-lg text-base text-slate-600 sm:text-lg">Everyday things from local stores, delivered to your door.</p>
           <form onSubmit={search} className="mt-6 flex max-w-xl gap-2">
-            <div className="search-field relative flex-1 rounded-lg">
+            <div className="search-field relative min-w-0 flex-1 rounded-lg">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={18}/>
-              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} placeholder={hint} aria-label="Search products" enterKeyHint="search" className="input h-12 pl-10"/>
+              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} placeholder={hint} aria-label="Search products" enterKeyHint="search" className="input h-12 w-full pl-10"/>
             </div>
             <button className="btn-primary h-12 px-5">Search</button>
           </form>
