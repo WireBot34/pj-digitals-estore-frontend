@@ -104,7 +104,7 @@ function Refunds() {
       "Online orders that are not paid within a short time are cancelled automatically.",
     ]}/>
     <H>Wrong, damaged or faulty items</H>
-    <P>If an item arrives damaged, faulty or is not what you ordered, tell us within <b>{B.returnWindowHours} hours</b> of delivery from the Help page, with clear photos. We check with the shop and either replace the item or refund you.</P>
+    <P>If an item arrives damaged, faulty or is not what you ordered, tell us within <b>{B.returnWindowHours} hours</b> of delivery. Open <Link className="font-semibold text-brand-700 underline" to="/orders">My orders</Link>, tap <b>Return or report a problem</b>, choose the items and add clear photos. We check with the shop and either replace the item or refund you, and you can follow the answer on the same order. If the window has closed, contact us from the Help page.</P>
     <H>Change of mind</H>
     <P>{B.acceptsChangeOfMind ? "Unused items in their original packaging can be returned if you change your mind, within the time shown on the product page." : "We do not accept returns just because you changed your mind, unless the product page says the shop does. Please check the product and the shop before you order."}</P>
     <H>Items we cannot take back</H>

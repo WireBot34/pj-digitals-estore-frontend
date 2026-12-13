@@ -24,6 +24,8 @@ import { DeviceAlerts, PushPrompt } from "../PushSettings";
 import { parsePhone } from "../phone.core";
 import { TrackingPanel } from "../TrackingPanel";
 import { InvoiceDocument, InvoiceModal } from "../Invoice";
+import { ReturnSheet } from "../ReturnSheet";
+import { canAskReturn, hoursLeft, requestFor, statusLine } from "../return.core";
 
 // 8-80 plain characters; the server ignores anything else
 const newAttemptKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
@@ -1212,7 +1214,9 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
   const [printing, setPrinting] = useState(null);
   const [viewing, setViewing] = useState(null); // the invoice open in the preview
   const [repeatKey, setRepeatKey] = useState(0); // bumped when a new repeat order is saved
-  const load = useCallback(async () => { if (!signedIn) { setLoading(false); return; } setFailed(false); try { const r = await api("/api/orders", { token: await token() }); setOrders(r.data || []); } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); } }, [signedIn, token, tell]);
+  const [returns, setReturns] = useState({ list: [], rules: null }); // my return requests and the rules (window, reasons)
+  const [returning, setReturning] = useState(null); // the order a return is being requested for
+  const load = useCallback(async () => { if (!signedIn) { setLoading(false); return; } setFailed(false); try { const t = await token(); const [r, rt] = await Promise.all([api("/api/orders", { token: t }), api("/api/orders/returns/mine", { token: t }).catch(() => null)]); setOrders(r.data || []); setReturns(rt ? { list: rt.data || [], rules: rt.rules } : { list: [], rules: null }); } catch (e) { setFailed(true); tell(e.message, "error"); } finally { setLoading(false); } }, [signedIn, token, tell]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!printing) return undefined;
@@ -1230,6 +1234,10 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
     setBusyId(o._id);
     try { const r = await api(`/api/orders/${o._id}/invoice`, { token: await token(), method: "POST" }); setViewing(r.data); load(); } // the server gives it its number the first time
     catch (e) { tell(e.message, "error"); } finally { setBusyId(""); }
+  };
+  const withdrawReturn = async (r) => {
+    setBusyId(r.order);
+    try { await api(`/api/orders/returns/${r._id}/cancel`, { token: await token(), method: "PUT" }); tell("Return request withdrawn."); await load(); } catch (e) { tell(e.message, "error"); } finally { setBusyId(""); }
   };
   const payNow = async (o) => {
     setBusyId(o._id);
@@ -1283,12 +1291,14 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-sm"><span className="text-slate-500">{o.shippingCost ? `Includes ${money(o.shippingCost)} delivery` : "Total"}</span><strong className="price text-base">{money(o.totalAmount)}</strong></div>
         {o.paymentMethod === "cod" && !["delivered", "cancelled"].includes(o.orderStatus) && <p className="mt-3 rounded-lg bg-slate-100 p-3 text-xs text-slate-700">Keep <b>{money(o.totalAmount)}</b> in cash ready for the delivery partner.</p>}
         {o.deliveryCode && <p className="mt-3 rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-slate-800" data-testid="delivery-code">Delivery code <b className="mx-1 rounded bg-white px-2 py-0.5 font-mono text-lg tracking-widest">{o.deliveryCode}</b> Tell it to the delivery partner when your order arrives. Please do not share it before.</p>}
+        {requestFor(o, returns.list) && (() => { const r = requestFor(o, returns.list); return <p className={cx("mt-3 rounded-lg p-3 text-xs", r.status === "rejected" ? "bg-red-50 text-red-800" : r.status === "approved" ? "bg-emerald-50 text-emerald-900" : "bg-slate-100 text-slate-700")} role="status">{statusLine(r, money)}{r.status === "requested" && <button type="button" disabled={busyId === o._id} onClick={() => withdrawReturn(r)} className="ml-2 font-semibold underline">Withdraw</button>}</p>; })()}
         {awaitingPayment && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Payment pending. Unpaid online orders are cancelled automatically after a short time.</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {awaitingPayment && <button disabled={busyId === o._id} onClick={() => payNow(o)} className="btn-primary px-4 py-2">Pay now</button>}
           {canCancel && <button disabled={busyId === o._id} onClick={() => setCancelling(o)} className="btn-secondary px-4 py-2">Cancel order</button>}
           {o.orderStatus !== "cancelled" && <button onClick={() => setTracking(tracking === o._id ? null : o._id)} className="btn-secondary px-4 py-2">{tracking === o._id ? "Hide details" : "Delivery details"}</button>}
           <button disabled={busyId === o._id} onClick={() => reorder(o)} className="btn-secondary px-4 py-2"><RotateCcw size={15}/> Order again</button>
+          {canAskReturn(o, returns.rules, returns.list) && <button onClick={() => setReturning(o)} className="btn-secondary px-4 py-2"><RotateCcw size={15}/> Return or report a problem{hoursLeft(o.deliveredAt || o.updatedAt, returns.rules.windowHours) <= 12 ? <span className="ml-1 text-xs text-slate-600">({hoursLeft(o.deliveredAt || o.updatedAt, returns.rules.windowHours)}h left)</span> : null}</button>}
           {o.orderStatus === "delivered" && <RepeatButton order={o} token={token} tell={tell} onSaved={() => setRepeatKey((k) => k + 1)}/>}
           {o.orderStatus === "delivered"
             ? <button disabled={busyId === o._id} onClick={() => invoice(o)} className="btn-secondary px-4 py-2"><Printer size={15}/> Invoice</button>
@@ -1297,6 +1307,7 @@ export function Orders({ token, signedIn, refreshCartCount, tell }) {
         {tracking === o._id && <TrackingPanel orderId={o._id} token={token} shop={o.shop && typeof o.shop === "object" ? o.shop : null}/>}
       </article>;
     }) : <Empty title={orders.length ? "No orders here" : "No orders yet"} detail={orders.length ? "Try another tab." : "Your orders will appear here after checkout."} action={!orders.length && <Link to="/shop" className="btn-primary">Browse products</Link>}/>}</div>
+    {returning && returns.rules && <ReturnSheet order={returning} requests={returns.list} rules={returns.rules} token={token} tell={tell} close={() => setReturning(null)} done={() => { setReturning(null); load(); }}/>}
     {viewing && <InvoiceModal order={viewing} business={BUSINESS} gst={!!(meta.gstRegistered ?? BUSINESS.gstRegistered)} gstin={meta.gstin || BUSINESS.gstin} close={() => setViewing(null)} onPrint={() => setPrinting(viewing)} tell={tell}/>}
     {printing && <Slip orders={[printing]}/>}
     {cancelling && <ReasonSheet message={`${cancelling.orderNumber || "This order"} will be cancelled. You can order again any time.`} reasons={meta.cancelReasons?.customer || []} onConfirm={doCancel} onClose={() => setCancelling(null)}/>}
