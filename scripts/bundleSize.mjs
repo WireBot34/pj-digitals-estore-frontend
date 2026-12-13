@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 export const sizes = (dir) => {
   const out = [];
-  const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|css)$/.test(n)) { const b = readFileSync(p); out.push({ file: p.slice(dir.length + 1), raw: b.length, gzip: gzipSync(b).length }); } } };
+  const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|css)$/.test(n)) { const b = readFileSync(p); out.push({ file: p.slice(dir.length + 1).replace(/\\/g, "/"), raw: b.length, gzip: gzipSync(b).length }); } } };
   walk(dir);
   return out.sort((a, b) => b.gzip - a.gzip);
 };
